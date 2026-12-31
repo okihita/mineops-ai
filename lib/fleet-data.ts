@@ -25,6 +25,7 @@ export interface MaintenanceOrder {
   issue: string;
   assignedTo: string;
   status: "Open" | "In Progress" | "Resolved";
+  createdAt?: string;
 }
 
 export const DIESEL_PRICE_IDR = 14500;

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { PlusIcon } from "lucide-react";
 import FuelIssueDialog from "@/components/dashboard/fuel-issue-dialog";
+import { useAuth } from "@/components/auth-provider";
 import PageHeader from "@/components/page-header";
 import ShiftSelect from "@/components/shift-select";
 import { useOps } from "@/components/ops-provider";
@@ -36,10 +37,13 @@ import {
   FUEL_VARIANCE_THRESHOLD,
   type ShiftId,
 } from "@/lib/fleet-data";
+import { can } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 export default function FuelPage() {
   const { state, shift, units, kpis, addFuelIssue } = useOps();
+  const { user } = useAuth();
+  const canLogFuelIssue = can(user?.role, "fuel_issue:create");
   const [issueShift, setIssueShift] = useState<"all" | ShiftId>("all");
   const dieselPrice = state.dieselPrice;
 
@@ -372,16 +376,18 @@ export default function FuelPage() {
                 is separate from burn telemetry.
               </CardDescription>
               <CardAction>
-                <FuelIssueDialog
-                  units={units}
-                  onCreate={addFuelIssue}
-                  trigger={
-                    <Button size="sm" variant="outline">
-                      <PlusIcon />
-                      Log fuel issue
-                    </Button>
-                  }
-                />
+                {canLogFuelIssue ? (
+                  <FuelIssueDialog
+                    units={units}
+                    onCreate={addFuelIssue}
+                    trigger={
+                      <Button size="sm" variant="outline">
+                        <PlusIcon />
+                        Log fuel issue
+                      </Button>
+                    }
+                  />
+                ) : null}
               </CardAction>
             </CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 md:px-5">
@@ -458,13 +464,27 @@ export default function FuelPage() {
                       <TableCell className="px-3 py-2.5 text-right tabular-nums">
                         Rp{" "}
                         {(
-                          (issue.litres * dieselPrice) /
+                          (issue.litres *
+                            (issue.dieselPrice ?? dieselPrice)) /
                           1_000_000
                         ).toFixed(2)}
                         M
                       </TableCell>
                       <TableCell className="px-3 py-2.5 whitespace-normal text-muted-foreground">
                         {issue.note}
+                        {issue.receiptUrl ? (
+                          <>
+                            {" · "}
+                            <a
+                              href={issue.receiptUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-medium text-foreground underline underline-offset-4"
+                            >
+                              Receipt photo
+                            </a>
+                          </>
+                        ) : null}
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
                         <Badge variant="outline">

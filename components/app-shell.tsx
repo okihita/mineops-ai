@@ -1,9 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Loader2Icon } from "lucide-react";
 import AppSidebar from "@/components/app-sidebar";
 import AssistantPanel from "@/components/assistant/assistant-panel";
-import { AssistantProvider, useAssistant } from "@/components/assistant/assistant-provider";
+import {
+  AssistantProvider,
+  useAssistant,
+} from "@/components/assistant/assistant-provider";
+import { AuthProvider, useAuth } from "@/components/auth-provider";
 import { OpsProvider } from "@/components/ops-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
@@ -30,7 +36,25 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-export default function AppShell({ children }: { children: ReactNode }) {
+function ProtectedApp({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace("/login");
+    }
+  }, [loading, user, router]);
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-svh items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
+        <Loader2Icon className="size-4 animate-spin" />
+        Checking session…
+      </div>
+    );
+  }
+
   return (
     <OpsProvider>
       <TooltipProvider>
@@ -40,5 +64,21 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <Toaster position="top-right" closeButton />
       </TooltipProvider>
     </OpsProvider>
+  );
+}
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <AuthProvider>
+      {pathname === "/login" ? (
+        <>
+          {children}
+          <Toaster position="top-right" closeButton />
+        </>
+      ) : (
+        <ProtectedApp>{children}</ProtectedApp>
+      )}
+    </AuthProvider>
   );
 }

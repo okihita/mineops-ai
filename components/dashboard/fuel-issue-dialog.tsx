@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { compressImageFile } from "@/lib/image-compress";
 import {
   Select,
   SelectContent,
@@ -25,7 +26,7 @@ import {
 import type { NewFuelIssueInput } from "@/components/ops-provider";
 import type { FleetUnit } from "@/lib/fleet-data";
 
-type Errors = { unit?: string; litres?: string };
+type Errors = { unit?: string; litres?: string; receipt?: string };
 
 export default function FuelIssueDialog({
   units,
@@ -34,13 +35,16 @@ export default function FuelIssueDialog({
 }: {
   units: FleetUnit[];
   trigger: ReactNode;
-  onCreate: (input: NewFuelIssueInput) => void;
+  onCreate: (input: NewFuelIssueInput) => Promise<void> | void;
 }) {
   const [open, setOpen] = useState(false);
   const [unitId, setUnitId] = useState("");
   const [litres, setLitres] = useState("300");
   const [note, setNote] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptInfo, setReceiptInfo] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
+  const [submitting, setSubmitting] = useState(false);
 
   const selectedUnitId = units.some((unit) => unit.id === unitId)
     ? unitId
@@ -52,12 +56,40 @@ export default function FuelIssueDialog({
       setUnitId(units[0]?.id ?? "");
       setLitres("300");
       setNote("");
+      setReceiptFile(null);
+      setReceiptInfo(null);
       setErrors({});
+      setSubmitting(false);
     }
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleReceiptChange(file: File | null) {
+    if (!file) {
+      setReceiptFile(null);
+      setReceiptInfo(null);
+      return;
+    }
+    try {
+      const result = await compressImageFile(file);
+      setReceiptFile(result.file);
+      setReceiptInfo(
+        `${result.file.name} · ${Math.max(1, Math.round(result.compressedBytes / 1024))} KB`
+      );
+      setErrors((prev) => ({ ...prev, receipt: undefined }));
+    } catch (error) {
+      setReceiptFile(null);
+      setReceiptInfo(null);
+      setErrors((prev) => ({
+        ...prev,
+        receipt:
+          error instanceof Error ? error.message : "Could not process receipt photo.",
+      }));
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting) return;
     const nextErrors: Errors = {};
     if (!selectedUnitId) nextErrors.unit = "Select a unit.";
     const value = Number(litres);
@@ -74,11 +106,26 @@ export default function FuelIssueDialog({
       return;
     }
 
-    onCreate({ unitId: selectedUnitId, litres: value, note: note.trim() });
-    toast.success("Fuel issue logged", {
-      description: `${selectedUnitId} · ${value} L`,
-    });
-    setOpen(false);
+    setSubmitting(true);
+    try {
+      await onCreate({
+        unitId: selectedUnitId,
+        litres: value,
+        note: note.trim(),
+        receiptFile,
+      });
+      toast.success("Fuel issue logged", {
+        description: `${selectedUnitId} · ${value} L${receiptFile ? " · receipt attached" : ""}`,
+      });
+      setOpen(false);
+    } catch (error) {
+      toast.error("Fuel issue not saved", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -146,14 +193,38 @@ export default function FuelIssueDialog({
             </div>
           </div>
 
+          <div className="grid gap-2">
+            <Label htmlFor="fuel-receipt">Receipt photo (optional)</Label>
+            <Input
+              id="fuel-receipt"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              onChange={(e) => void handleReceiptChange(e.target.files?.[0] ?? null)}
+              aria-invalid={Boolean(errors.receipt)}
+            />
+            {receiptInfo ? (
+              <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                Receipt attached: {receiptInfo} (compressed on device)
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Flowmeter or receipt evidence, compressed on device before upload.
+              </p>
+            )}
+            {errors.receipt ? (
+              <p className="text-xs text-destructive">{errors.receipt}</p>
+            ) : null}
+          </div>
+
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="outline">
+              <Button type="button" variant="outline" disabled={submitting}>
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={units.length === 0}>
-              Save fuel issue
+            <Button type="submit" disabled={units.length === 0 || submitting}>
+              {submitting ? "Saving…" : "Save fuel issue"}
             </Button>
           </DialogFooter>
         </form>
