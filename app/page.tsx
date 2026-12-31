@@ -8,6 +8,7 @@ import AiAnalyst from "@/components/dashboard/ai-analyst";
 import KpiCards from "@/components/dashboard/kpi-cards";
 import LogTripDialog from "@/components/dashboard/log-trip-dialog";
 import WorkspaceCards from "@/components/dashboard/workspace-cards";
+import { useAuth } from "@/components/auth-provider";
 import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ShiftId } from "@/lib/fleet-data";
+import { can } from "@/lib/rbac";
 
 export default function Home() {
   const { state, shift, units, kpis, setShiftId, logTrip } = useOps();
+  const { user } = useAuth();
   const shiftId = state.shiftId;
+  const canLogTrip = can(user?.role, "trip:create");
 
   function handleExportCSV() {
     const header =
@@ -90,11 +94,13 @@ export default function Home() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <LogTripDialog
-                key={shiftId}
-                units={units}
-                onLogTrip={logTrip}
-              />
+              {canLogTrip ? (
+                <LogTripDialog
+                  key={shiftId}
+                  units={units}
+                  onLogTrip={logTrip}
+                />
+              ) : null}
               <Button variant="outline" size="sm" onClick={handleExportCSV}>
                 <DownloadIcon />
                 Export CSV

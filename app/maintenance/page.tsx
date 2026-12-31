@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import PageHeader from "@/components/page-header";
 import ShiftSelect from "@/components/shift-select";
 import WorkOrderDialog from "@/components/dashboard/work-order-dialog";
+import { useAuth } from "@/components/auth-provider";
 import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { MaintenanceOrder } from "@/lib/fleet-data";
+import { can } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 type WorkOrderStatus = MaintenanceOrder["status"];
@@ -72,6 +74,9 @@ const PRIORITY_BADGE: Record<MaintenanceOrder["priority"], string> = {
 
 export default function MaintenancePage() {
   const { state, shift, units, setWorkOrderStatus, createWorkOrder } = useOps();
+  const { user } = useAuth();
+  const canCreateOrder = can(user?.role, "work_order:create");
+  const canUpdateOrder = can(user?.role, "work_order:update");
   const workOrders = state.workOrders;
 
   const counts = {
@@ -104,9 +109,18 @@ export default function MaintenancePage() {
     (unit) => unit.condition === "Due soon" || unit.condition === "Overdue"
   ).length;
 
-  function handleStatus(id: string, status: WorkOrderStatus) {
-    setWorkOrderStatus(id, status);
-    toast.success("Work order updated", { description: `${id} marked ${status}` });
+  async function handleStatus(id: string, status: WorkOrderStatus) {
+    try {
+      await setWorkOrderStatus(id, status);
+      toast.success("Work order updated", {
+        description: `${id} marked ${status}`,
+      });
+    } catch (error) {
+      toast.error("Work order not updated", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    }
   }
 
   return (
@@ -132,16 +146,25 @@ export default function MaintenancePage() {
                 {shift.label}
               </p>
             </div>
-            <WorkOrderDialog
-              units={units}
-              onCreate={createWorkOrder}
-              trigger={
-                <Button>
-                  <PlusIcon />
-                  New work order
-                </Button>
-              }
-            />
+            {canCreateOrder ? (
+              <WorkOrderDialog
+                units={units}
+                onCreate={createWorkOrder}
+                trigger={
+                  <Button>
+                    <PlusIcon />
+                    New work order
+                  </Button>
+                }
+              />
+            ) : (
+              <Badge
+                variant="outline"
+                className="h-9 px-3 text-xs text-muted-foreground"
+              >
+                Planner or Manager creates work orders
+              </Badge>
+            )}
           </div>
 
           <section
@@ -263,36 +286,51 @@ export default function MaintenancePage() {
                           Assigned to {order.assignedTo}
                         </p>
                       </div>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className={cn(
-                              "min-w-[132px] justify-between gap-1.5",
-                              meta.className
-                            )}
-                          >
-                            <StatusIcon className="size-3.5" />
-                            {order.status}
-                            <ChevronDownIcon className="size-3.5 opacity-60" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44">
-                          {WO_STATUS_ORDER.map((status) => {
-                            const ItemIcon = WO_STATUS_META[status].icon;
-                            return (
-                              <DropdownMenuItem
-                                key={status}
-                                onSelect={() => handleStatus(order.id, status)}
-                              >
-                                <ItemIcon />
-                                {status}
-                              </DropdownMenuItem>
-                            );
-                          })}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {canUpdateOrder ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className={cn(
+                                "min-w-[132px] justify-between gap-1.5",
+                                meta.className
+                              )}
+                            >
+                              <StatusIcon className="size-3.5" />
+                              {order.status}
+                              <ChevronDownIcon className="size-3.5 opacity-60" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            {WO_STATUS_ORDER.map((status) => {
+                              const ItemIcon = WO_STATUS_META[status].icon;
+                              return (
+                                <DropdownMenuItem
+                                  key={status}
+                                  onSelect={() =>
+                                    void handleStatus(order.id, status)
+                                  }
+                                >
+                                  <ItemIcon />
+                                  {status}
+                                </DropdownMenuItem>
+                              );
+                            })}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "min-w-[132px] justify-center gap-1.5 px-2.5 py-1.5",
+                            meta.className
+                          )}
+                        >
+                          <StatusIcon className="size-3.5" />
+                          {order.status}
+                        </Badge>
+                      )}
                     </div>
                   );
                 })
@@ -368,7 +406,7 @@ export default function MaintenancePage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="px-3 py-2.5 text-right">
-                      {unit.remaining <= 50 ? (
+                      {unit.remaining <= 50 && canCreateOrder ? (
                         <WorkOrderDialog
                           units={units}
                           defaultUnitId={unit.id}

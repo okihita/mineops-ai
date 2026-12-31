@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { RotateCcwIcon, SaveIcon } from "lucide-react";
+import { RotateCcwIcon, SaveIcon, ShieldAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/page-header";
+import { useAuth } from "@/components/auth-provider";
 import { useOps } from "@/components/ops-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { OPS_STORAGE_KEY } from "@/lib/ops-store";
+import { ROLE_LABELS, can } from "@/lib/rbac";
 import {
   getTheme,
   setTheme,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/theme";
 
 export default function SettingsPage() {
+  const { user } = useAuth();
   const { state, hydrated, setDieselPrice, resetDemo } = useOps();
   const theme = useSyncExternalStore(
     subscribeTheme,
@@ -43,13 +45,18 @@ export default function SettingsPage() {
   );
   const [priceInput, setPriceInput] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [savingPrice, setSavingPrice] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const priceValue = priceInput ?? String(state.dieselPrice);
   const totalUnits =
     state.unitsByShift.day.length + state.unitsByShift.night.length;
+  const canManagePricing = can(user?.role, "settings:update");
+  const canReset = can(user?.role, "demo:reset");
 
-  function handleSavePrice(e: React.FormEvent) {
+  async function handleSavePrice(e: React.FormEvent) {
     e.preventDefault();
+    if (!canManagePricing || savingPrice) return;
     const price = Number(priceValue);
     if (!priceValue.trim() || !Number.isFinite(price) || price <= 0) {
       toast.error("Invalid diesel price", {
@@ -57,21 +64,42 @@ export default function SettingsPage() {
       });
       return;
     }
-    setDieselPrice(price);
-    setPriceInput(null);
-    toast.success("Diesel price updated", {
-      description: `Rp ${Math.round(price).toLocaleString()} / L is used in fuel cost calculations.`,
-    });
+    setSavingPrice(true);
+    try {
+      await setDieselPrice(price);
+      setPriceInput(null);
+      toast.success("Diesel price updated", {
+        description: `Rp ${Math.round(price).toLocaleString()} / L is now the effective benchmark; historical transactions keep their snapshotted price.`,
+      });
+    } catch (error) {
+      toast.error("Diesel price not updated", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSavingPrice(false);
+    }
   }
 
-  function handleReset() {
-    resetDemo();
-    setPriceInput(null);
-    setConfirmOpen(false);
-    toast.success("Demo dataset reset", {
-      description:
-        "Shift data, trips, work orders and fuel issues are back to the seed.",
-    });
+  async function handleReset() {
+    if (!canReset || resetting) return;
+    setResetting(true);
+    try {
+      await resetDemo();
+      setPriceInput(null);
+      setConfirmOpen(false);
+      toast.success("Demo dataset reset", {
+        description:
+          "Postgres seed restored: shifts, trips, field checks, work orders, shipments and fuel issues.",
+      });
+    } catch (error) {
+      toast.error("Demo data not reset", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setResetting(false);
+    }
   }
 
   return (
@@ -90,10 +118,26 @@ export default function SettingsPage() {
               Workspace settings
             </h1>
             <p className="text-sm text-muted-foreground">
-              Operating parameters, appearance and the demo dataset stored in
-              this browser.
+              Operating parameters, appearance and the Postgres-backed demo
+              dataset. Signed in as{" "}
+              <span className="font-medium text-foreground">
+                {user?.name} · {user ? ROLE_LABELS[user.role] : ""}
+              </span>
+              .
             </p>
           </div>
+
+          {!canManagePricing || !canReset ? (
+            <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-sm text-amber-800 dark:text-amber-300">
+              <ShieldAlertIcon className="mt-0.5 size-4 shrink-0" />
+              <p>
+                Manager-only controls are disabled for this persona. Switch to{" "}
+                <span className="font-medium">Rudi Hartono (Operations Manager)</span>{" "}
+                from the account menu to change the diesel benchmark or reset the
+                demo dataset.
+              </p>
+            </div>
+          ) : null}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
@@ -117,20 +161,27 @@ export default function SettingsPage() {
                       id="diesel-price"
                       type="number"
                       inputMode="numeric"
-                      min={1}
+                      min={5000}
+                      max={100000}
                       step={100}
                       value={priceValue}
+                      disabled={!canManagePricing || savingPrice}
                       onChange={(e) => setPriceInput(e.target.value)}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Seed benchmark is Rp 14,500 / L. Changing it recalculates
-                      diesel cost and every cost figure immediately.
+                      Saving inserts a new effective diesel price row. Existing
+                      trips and fuel issues keep the price snapshot at the time
+                      of the transaction.
                     </p>
                   </div>
                   <div>
-                    <Button type="submit" size="sm">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={!canManagePricing || savingPrice}
+                    >
                       <SaveIcon />
-                      Save diesel price
+                      {savingPrice ? "Saving…" : "Save diesel price"}
                     </Button>
                   </div>
                 </form>
@@ -167,8 +218,9 @@ export default function SettingsPage() {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Light is the default for new browsers. Keyboard shortcut for
-                  the assistant panel: ⌘J / Ctrl+J.
+                  Light is the default. Theme, assistant panel state, guide
+                  progress and the active shift stay in browser localStorage as
+                  UI preferences only.
                 </p>
               </CardContent>
             </Card>
@@ -176,63 +228,63 @@ export default function SettingsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Demo dataset</CardTitle>
+              <CardTitle className="text-base">
+                Data &amp; persistence
+              </CardTitle>
               <CardDescription>
-                This proof-of-work runs on seeded data persisted in browser
-                localStorage — no server database or login.{" "}
-                {hydrated ? "Loaded from this browser." : "Loading seed…"}
+                Operational records live in Neon Postgres (AWS Singapore,
+                connection pooled, server-only access).{" "}
+                {hydrated ? "Workspace loaded from the database." : "Loading…"}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-lg border bg-muted/30 p-3">
-                  <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                    Units
-                  </p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums">
-                    {totalUnits}
-                  </p>
-                </div>
-                <div className="rounded-lg border bg-muted/30 p-3">
-                  <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                    Trips
-                  </p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums">
-                    {state.trips.length}
-                  </p>
-                </div>
-                <div className="rounded-lg border bg-muted/30 p-3">
-                  <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                    Work orders
-                  </p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums">
-                    {state.workOrders.length}
-                  </p>
-                </div>
-                <div className="rounded-lg border bg-muted/30 p-3">
-                  <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                    Fuel issues
-                  </p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums">
-                    {state.fuelIssues.length}
-                  </p>
-                </div>
+                {[
+                  ["Units", totalUnits],
+                  ["Trips", state.trips.length],
+                  ["Work orders", state.workOrders.length],
+                  ["Fuel issues", state.fuelIssues.length],
+                  ["Field checks", state.fieldChecks.length],
+                  ["Barge shipments", state.shipments.length],
+                  ["Daily KPI rows", state.dailyKpis.length],
+                  [
+                    "Port stockpile",
+                    state.portMetrics
+                      ? `${state.portMetrics.stockpileMT.toLocaleString()} MT`
+                      : "—",
+                  ],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="rounded-lg border bg-muted/30 p-3"
+                  >
+                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                      {label}
+                    </p>
+                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                      {value}
+                    </p>
+                  </div>
+                ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Storage key:{" "}
+                Auth: signed HTTP-only session cookie with role claim · RBAC
+                enforced on every API route · all mutations written to{" "}
                 <code className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-                  {OPS_STORAGE_KEY}
-                </code>{" "}
-                · schema v{state.version}
+                  audit_log
+                </code>
+                .
               </p>
             </CardContent>
             <CardFooter className="justify-between gap-3">
               <p className="text-xs text-muted-foreground">
-                Reset replaces the whole store with the seed dataset.
+                Reset re-seeds the shared demo database; rate-limited to one
+                reset per 10 seconds and Manager-only.
               </p>
               <Button
                 type="button"
                 variant="outline"
+                disabled={!canReset || resetting}
                 onClick={() => setConfirmOpen(true)}
               >
                 <RotateCcwIcon />
@@ -248,26 +300,31 @@ export default function SettingsPage() {
             <CardContent className="space-y-3 text-sm text-muted-foreground">
               <p>
                 MineOps AI is a coal hauling, fleet and fuel operations MIS
-                prototype for Kalimantan Coal Pit A/B/C. All tonnage, fuel and
-                maintenance numbers are illustrative demo values.
+                proof-of-work for a fictional Kalimantan Coal Pit A/B/C
+                operation. All tonnage, fuel and maintenance values are
+                illustrative demo data — no real company or employee data.
               </p>
               <Separator />
               <ul className="list-disc space-y-1.5 pl-4 text-xs">
                 <li>
-                  Operational state lives in browser localStorage and survives
-                  reloads on this device only.
+                  Operational state is stored in Neon Postgres and served only
+                  through authenticated API routes; browser localStorage holds
+                  only UI preferences.
                 </li>
                 <li>
-                  The AI Shift Analyst calls the local deterministic engine by
-                  default; Gemini can be enabled server-side with{" "}
+                  Field-check photos and fuel receipts are compressed in the
+                  browser before upload, stored in Vercel Blob when configured
+                  (Postgres fallback for local development) with metadata in
+                  Postgres.
+                </li>
+                <li>
+                  The AI Shift Analyst and Tanya Ops use a deterministic local
+                  engine by default; Gemini can be enabled server-side with{" "}
                   <code className="rounded border bg-muted px-1 font-mono text-[11px]">
                     GEMINI_API_KEY
                   </code>
-                  .
-                </li>
-                <li>
-                  The Ops Workflow page includes a field reference and Mermaid
-                  diagrams of the pit-to-barge chain.
+                  . AI requests are logged for governance and evaluated by the
+                  Manager-only eval suite.
                 </li>
               </ul>
             </CardContent>
@@ -280,18 +337,25 @@ export default function SettingsPage() {
           <DialogHeader>
             <DialogTitle>Reset demo dataset?</DialogTitle>
             <DialogDescription>
-              This replaces shifts, trips, work orders, fuel issues and the
-              diesel price with the seed dataset. It cannot be undone.
+              This replaces shifts, trips, field checks, work orders, fuel
+              issues, shipments, port metrics, AI history and the diesel price
+              in the shared demo database with the seed dataset. It cannot be
+              undone and affects every demo visitor.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="outline">
+              <Button type="button" variant="outline" disabled={resetting}>
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="button" variant="destructive" onClick={handleReset}>
-              Reset demo data
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={resetting}
+              onClick={() => void handleReset()}
+            >
+              {resetting ? "Resetting…" : "Reset demo data"}
             </Button>
           </DialogFooter>
         </DialogContent>

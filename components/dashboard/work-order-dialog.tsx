@@ -45,9 +45,10 @@ export default function WorkOrderDialog({
   trigger: ReactNode;
   defaultUnitId?: string;
   defaultIssue?: string;
-  onCreate: (input: NewWorkOrderInput) => void;
+  onCreate: (input: NewWorkOrderInput) => Promise<void> | void;
 }) {
   const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [unitId, setUnitId] = useState("");
   const [priority, setPriority] =
     useState<MaintenanceOrder["priority"]>("High");
@@ -69,11 +70,13 @@ export default function WorkOrderDialog({
       setIssue(defaultIssue ?? "");
       setAssignedTo("Workshop Team A");
       setErrors({});
+      setSubmitting(false);
     }
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting) return;
     const nextErrors: Errors = {};
     if (!selectedUnitId) nextErrors.unit = "Select a unit.";
     if (issue.trim().length < 5) {
@@ -87,16 +90,26 @@ export default function WorkOrderDialog({
       return;
     }
 
-    onCreate({
-      unitId: selectedUnitId,
-      priority,
-      issue: issue.trim(),
-      assignedTo: assignedTo.trim() || "Workshop team",
-    });
-    toast.success("Work order created", {
-      description: `${selectedUnitId} · ${priority} · ${issue.trim().slice(0, 48)}`,
-    });
-    setOpen(false);
+    setSubmitting(true);
+    try {
+      await onCreate({
+        unitId: selectedUnitId,
+        priority,
+        issue: issue.trim(),
+        assignedTo: assignedTo.trim() || "Workshop team",
+      });
+      toast.success("Work order created", {
+        description: `${selectedUnitId} · ${priority} · ${issue.trim().slice(0, 48)}`,
+      });
+      setOpen(false);
+    } catch (error) {
+      toast.error("Work order not created", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -184,12 +197,15 @@ export default function WorkOrderDialog({
 
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="outline">
+              <Button type="button" variant="outline" disabled={submitting}>
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={units.length === 0}>
-              Create work order
+            <Button
+              type="submit"
+              disabled={units.length === 0 || submitting}
+            >
+              {submitting ? "Creating…" : "Create work order"}
             </Button>
           </DialogFooter>
         </form>

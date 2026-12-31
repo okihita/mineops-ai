@@ -36,7 +36,7 @@ export default function LogTripDialog({
   onLogTrip,
 }: {
   units: FleetUnit[];
-  onLogTrip: (unitId: string, payloadMT: number, fuelLiters: number) => void;
+  onLogTrip: (unitId: string, payloadMT: number, fuelLiters: number) => Promise<void> | void;
 }) {
   const eligible = units.filter(
     (unit) => unit.type === "Dump Truck" && unit.status !== "Maintenance Due"
@@ -47,6 +47,7 @@ export default function LogTripDialog({
   const [payload, setPayload] = useState("55");
   const [fuel, setFuel] = useState("32");
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitting, setSubmitting] = useState(false);
 
   const selectedUnitId = eligible.some((unit) => unit.id === unitId)
     ? unitId
@@ -59,11 +60,13 @@ export default function LogTripDialog({
       setPayload("55");
       setFuel("32");
       setErrors({});
+      setSubmitting(false);
     }
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting) return;
     const nextErrors: FieldErrors = {};
 
     if (!selectedUnitId || eligible.length === 0) {
@@ -92,11 +95,21 @@ export default function LogTripDialog({
       return;
     }
 
-    onLogTrip(selectedUnitId, mt, litres);
-    toast.success("Hauling trip logged", {
-      description: `${selectedUnitId} · ${mt} MT · ${litres} L`,
-    });
-    setOpen(false);
+    setSubmitting(true);
+    try {
+      await onLogTrip(selectedUnitId, mt, litres);
+      toast.success("Hauling trip logged", {
+        description: `${selectedUnitId} · ${mt} MT · ${litres} L`,
+      });
+      setOpen(false);
+    } catch (error) {
+      toast.error("Trip not saved", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -179,12 +192,15 @@ export default function LogTripDialog({
 
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="outline">
+              <Button type="button" variant="outline" disabled={submitting}>
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={eligible.length === 0}>
-              Save trip
+            <Button
+              type="submit"
+              disabled={eligible.length === 0 || submitting}
+            >
+              {submitting ? "Saving…" : "Save trip"}
             </Button>
           </DialogFooter>
         </form>

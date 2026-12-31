@@ -1,14 +1,11 @@
 import {
-  DIESEL_PRICE_IDR,
-  INITIAL_WORK_ORDERS,
   SHIFTS,
   type FleetUnit,
   type MaintenanceOrder,
   type ShiftId,
 } from "./fleet-data";
 
-export const OPS_STATE_VERSION = 1;
-export const OPS_STORAGE_KEY = "mineops.ops.v1";
+export const OPS_STATE_VERSION = 2;
 
 export type TripSource = "seed" | "manual";
 
@@ -21,6 +18,9 @@ export interface TripRecord {
   payloadMT: number;
   fuelLiters: number;
   source: TripSource;
+  dieselPrice?: number;
+  occurredAt?: string;
+  createdBy?: string;
 }
 
 export interface FuelIssue {
@@ -31,6 +31,95 @@ export interface FuelIssue {
   litres: number;
   note: string;
   source: TripSource;
+  dieselPrice?: number;
+  occurredAt?: string;
+  receiptUrl?: string | null;
+}
+
+export type FieldCheckStatus = "Open" | "Verified" | "Closed";
+export type FieldCheckResult = "pass" | "fail" | "na";
+
+export interface FieldCheckItem {
+  id: string;
+  itemKey: string;
+  label: string;
+  result: FieldCheckResult;
+  note: string;
+  photoUrl: string | null;
+}
+
+export interface FieldCheck {
+  id: string;
+  code: string;
+  shiftId: ShiftId;
+  unitId: string;
+  checkType: string;
+  inspectorId: string | null;
+  inspectorName: string;
+  status: FieldCheckStatus;
+  notes: string;
+  failedCount: number;
+  workOrderId: string | null;
+  checkedAt: string;
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  items: FieldCheckItem[];
+}
+
+export type ShipmentStatus =
+  | "Loading"
+  | "Sailed"
+  | "At anchorage"
+  | "Transshipped";
+
+export interface BargeShipment {
+  id: string;
+  bargeName: string;
+  tugName: string;
+  jetty: string;
+  destination: string;
+  coalMT: number;
+  qualityGAR: number;
+  ashPct: number;
+  moisturePct: number;
+  sulphurPct: number;
+  status: ShipmentStatus;
+  laycanStart: string;
+  laycanEnd: string;
+  demurrageUSD: number;
+  remarks: string;
+  updatedAt?: string;
+}
+
+export interface DailyKpi {
+  date: string;
+  shiftId: ShiftId;
+  coalMT: number;
+  targetMT: number;
+  obBCM: number;
+  strippingRatio: number;
+  fuelLiters: number;
+  dieselPrice: number;
+  dieselCostIDR: number;
+  avgCycleMinutes: number;
+  activeUnits: number;
+  totalUnits: number;
+  anomalyCount: number;
+  rainfallMM: number;
+  downtimeMinutes: number;
+}
+
+export interface PortMetrics {
+  stockpileMT: number;
+  crushedMTToday: number;
+  weighedMTToday: number;
+  bargeLoadedMTToday: number;
+  qualityGAR: number;
+  moisturePct: number;
+  ashPct: number;
+  sulphurPct: number;
+  draftSurveyVariancePct: number;
+  updatedAt: string;
 }
 
 export interface OpsState {
@@ -40,10 +129,11 @@ export interface OpsState {
   workOrders: MaintenanceOrder[];
   trips: TripRecord[];
   fuelIssues: FuelIssue[];
+  fieldChecks: FieldCheck[];
+  shipments: BargeShipment[];
+  dailyKpis: DailyKpi[];
+  portMetrics: PortMetrics | null;
   dieselPrice: number;
-  nextTripNumber: number;
-  nextWorkOrderNumber: number;
-  nextFuelNumber: number;
 }
 
 export function formatClock(date: Date = new Date()): string {
@@ -134,79 +224,6 @@ export function createSeedFuelIssues(): FuelIssue[] {
   return issues;
 }
 
-export function createSeedOpsState(): OpsState {
-  return {
-    version: OPS_STATE_VERSION,
-    shiftId: "day",
-    unitsByShift: {
-      day: SHIFTS.day.units.map((unit) => ({ ...unit })),
-      night: SHIFTS.night.units.map((unit) => ({ ...unit })),
-    },
-    workOrders: INITIAL_WORK_ORDERS.map((order) => ({ ...order })),
-    trips: createSeedTrips(),
-    fuelIssues: createSeedFuelIssues(),
-    dieselPrice: DIESEL_PRICE_IDR,
-    nextTripNumber: 1,
-    nextWorkOrderNumber: 2043,
-    nextFuelNumber: 3001,
-  };
-}
-
-export function loadOpsState(): OpsState {
-  const seed = createSeedOpsState();
-  if (typeof window === "undefined") return seed;
-
-  try {
-    const raw = window.localStorage.getItem(OPS_STORAGE_KEY);
-    if (!raw) return seed;
-    const parsed = JSON.parse(raw) as Partial<OpsState>;
-    if (!parsed || parsed.version !== OPS_STATE_VERSION) return seed;
-
-    return {
-      version: OPS_STATE_VERSION,
-      shiftId: parsed.shiftId === "night" ? "night" : "day",
-      unitsByShift: {
-        day: Array.isArray(parsed.unitsByShift?.day)
-          ? parsed.unitsByShift.day
-          : seed.unitsByShift.day,
-        night: Array.isArray(parsed.unitsByShift?.night)
-          ? parsed.unitsByShift.night
-          : seed.unitsByShift.night,
-      },
-      workOrders: Array.isArray(parsed.workOrders)
-        ? parsed.workOrders
-        : seed.workOrders,
-      trips: Array.isArray(parsed.trips) ? parsed.trips : seed.trips,
-      fuelIssues: Array.isArray(parsed.fuelIssues)
-        ? parsed.fuelIssues
-        : seed.fuelIssues,
-      dieselPrice:
-        typeof parsed.dieselPrice === "number" && parsed.dieselPrice > 0
-          ? parsed.dieselPrice
-          : seed.dieselPrice,
-      nextTripNumber:
-        typeof parsed.nextTripNumber === "number"
-          ? parsed.nextTripNumber
-          : seed.nextTripNumber,
-      nextWorkOrderNumber:
-        typeof parsed.nextWorkOrderNumber === "number"
-          ? parsed.nextWorkOrderNumber
-          : seed.nextWorkOrderNumber,
-      nextFuelNumber:
-        typeof parsed.nextFuelNumber === "number"
-          ? parsed.nextFuelNumber
-          : seed.nextFuelNumber,
-    };
-  } catch {
-    return seed;
-  }
-}
-
-export function saveOpsState(state: OpsState): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(OPS_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Storage can be unavailable (private mode); the session still works in memory.
-  }
+export function getSeedUnits(shiftId: ShiftId): FleetUnit[] {
+  return SHIFTS[shiftId].units.map((unit) => ({ ...unit }));
 }

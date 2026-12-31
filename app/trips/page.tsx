@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import LogTripDialog from "@/components/dashboard/log-trip-dialog";
+import { useAuth } from "@/components/auth-provider";
 import PageHeader from "@/components/page-header";
 import ShiftSelect from "@/components/shift-select";
 import { useOps } from "@/components/ops-provider";
@@ -37,11 +38,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { ShiftId } from "@/lib/fleet-data";
+import { can } from "@/lib/rbac";
 
 const PAGE_SIZE = 10;
 
 export default function TripsPage() {
   const { state, shift, units, logTrip } = useOps();
+  const { user } = useAuth();
+  const canLogTrip = can(user?.role, "trip:create");
   const [shiftFilter, setShiftFilter] = useState<"all" | ShiftId>("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -63,14 +67,21 @@ export default function TripsPage() {
       (acc, trip) => acc + trip.fuelLiters,
       0
     );
+    const totalCostIDR = filtered.reduce(
+      (acc, trip) =>
+        acc +
+        trip.fuelLiters * (trip.dieselPrice ?? state.dieselPrice),
+      0
+    );
     return {
       trips: filtered.length,
       totalMT,
       totalFuel,
+      totalCostIDR,
       avgPayload: filtered.length > 0 ? totalMT / filtered.length : 0,
       avgLMT: totalMT > 0 ? totalFuel / totalMT : 0,
     };
-  }, [filtered]);
+  }, [filtered, state.dieselPrice]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -129,14 +140,16 @@ export default function TripsPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <LogTripDialog
-                key={state.shiftId}
-                units={units}
-                onLogTrip={(unitId, payloadMT, fuelLiters) => {
-                  logTrip(unitId, payloadMT, fuelLiters);
-                  setPage(1);
-                }}
-              />
+              {canLogTrip ? (
+                <LogTripDialog
+                  key={state.shiftId}
+                  units={units}
+                  onLogTrip={async (unitId, payloadMT, fuelLiters) => {
+                    await logTrip(unitId, payloadMT, fuelLiters);
+                    setPage(1);
+                  }}
+                />
+              ) : null}
               <Button variant="outline" onClick={exportCsv}>
                 <DownloadIcon />
                 Export CSV
@@ -218,11 +231,8 @@ export default function TripsPage() {
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Rp{" "}
-                  {(
-                    (totals.totalFuel * state.dieselPrice) /
-                    1_000_000
-                  ).toFixed(1)}
-                  M at Rp {state.dieselPrice.toLocaleString()}/L
+                  {(totals.totalCostIDR / 1_000_000).toFixed(1)}M at each
+                  trip&apos;s diesel price snapshot
                 </p>
               </CardContent>
             </Card>
