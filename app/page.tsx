@@ -11,6 +11,7 @@ import {
   UnitStatus,
   computeShiftKPIs,
 } from "@/lib/fleet-data";
+import ThemeToggle from "./theme-toggle";
 
 type TabId = "hauling" | "fuel" | "maintenance";
 
@@ -134,21 +135,21 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 font-sans">
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 font-sans dark:bg-zinc-950 dark:text-zinc-100">
       {/* Top Bar */}
-      <header className="border-b border-zinc-800 bg-zinc-900 px-6 py-4">
+      <header className="border-b border-zinc-200 bg-white px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
               <span className="inline-block h-3 w-3 rounded-full bg-amber-500" />
-              <h1 className="text-xl font-bold tracking-tight text-white">
+              <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white">
                 MineOps AI
               </h1>
-              <span className="rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-xs font-medium text-amber-400">
+              <span className="rounded border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-amber-400">
                 Mining Operations MIS
               </span>
             </div>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
               {shift.site} | {shift.label}
             </p>
           </div>
@@ -157,7 +158,7 @@ export default function Home() {
             <select
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value as ShiftId)}
-              className="rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-medium text-zinc-200 focus:border-amber-500 focus:outline-none"
+              className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 focus:border-amber-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
             >
               <option value="day">Day Shift (06:00 – 18:00)</option>
               <option value="night">Night Shift (18:00 – 06:00)</option>
@@ -165,7 +166,7 @@ export default function Home() {
 
             <button
               onClick={handleExportCSV}
-              className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer"
+              className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
             >
               Export CSV
             </button>
@@ -177,6 +178,8 @@ export default function Home() {
             >
               {loading ? "Analyzing..." : "Run AI Shift Analysis"}
             </button>
+
+            <ThemeToggle />
           </div>
         </div>
       </header>
@@ -184,51 +187,63 @@ export default function Home() {
       <main className="mx-auto max-w-7xl space-y-6 px-6 py-6">
         {/* KPI Strip */}
         <section className="grid grid-cols-2 gap-4 md:grid-cols-5">
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
-            <p className="text-xs font-medium text-zinc-400">Coal Hauled</p>
-            <p className="mt-1 text-2xl font-bold text-white">
+          <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              Coal Hauled
+            </p>
+            <p className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
               {kpis.totalCoalMT.toLocaleString()} MT
             </p>
-            <p className="mt-1 text-xs text-emerald-400">
+            <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">
               {Math.round((kpis.totalCoalMT / shift.targetMT) * 100)}% of{" "}
               {shift.targetMT.toLocaleString()} MT target
             </p>
           </div>
 
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
-            <p className="text-xs font-medium text-zinc-400">Active Fleet</p>
-            <p className="mt-1 text-2xl font-bold text-white">
+          <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              Active Fleet
+            </p>
+            <p className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
               {kpis.activeCount} / {kpis.totalUnits}
             </p>
-            <p className="mt-1 text-xs text-zinc-400">Units operating</p>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              Units operating
+            </p>
           </div>
 
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
-            <p className="text-xs font-medium text-zinc-400">Avg Fuel Burn</p>
-            <p className="mt-1 text-2xl font-bold text-white">
+          <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              Avg Fuel Burn
+            </p>
+            <p className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
               {kpis.avgFuelPerMT.toFixed(2)} L/MT
             </p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
               Rp {(kpis.fuelCostIDR / 1_000_000).toFixed(1)}M diesel cost
             </p>
           </div>
 
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
-            <p className="text-xs font-medium text-zinc-400">Avg Cycle Time</p>
-            <p className="mt-1 text-2xl font-bold text-white">
+          <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              Avg Cycle Time
+            </p>
+            <p className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
               {Math.round(kpis.avgCycle)} min
             </p>
-            <p className="mt-1 text-xs text-zinc-400">Pit to ROM / Jetty</p>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              Pit to ROM / Jetty
+            </p>
           </div>
 
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
-            <p className="text-xs font-medium text-zinc-400">
+          <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
               Flagged Anomalies
             </p>
-            <p className="mt-1 text-2xl font-bold text-red-400">
+            <p className="mt-1 text-2xl font-bold text-red-600 dark:text-red-400">
               {kpis.anomalyCount}
             </p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
               Fuel / Idle / Maintenance
             </p>
           </div>
@@ -236,9 +251,9 @@ export default function Home() {
 
         {/* Main Grid: MIS Tabs + AI Shift Analyst */}
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2 rounded-lg border border-zinc-800 bg-zinc-900">
+          <div className="lg:col-span-2 rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
             {/* Tab Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
               <div className="flex gap-2">
                 {(
                   [
@@ -252,8 +267,8 @@ export default function Home() {
                     onClick={() => setActiveTab(t.id)}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                       activeTab === t.id
-                        ? "bg-zinc-100 text-zinc-950"
-                        : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                        : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                     }`}
                   >
                     {t.label}
@@ -264,7 +279,7 @@ export default function Home() {
               {activeTab === "hauling" && (
                 <button
                   onClick={() => setShowLogTrip(!showLogTrip)}
-                  className="rounded-md border border-amber-500/50 bg-amber-950 px-3 py-1.5 text-xs font-medium text-amber-400 hover:bg-amber-900 cursor-pointer"
+                  className="rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-100 cursor-pointer dark:border-amber-500/50 dark:bg-amber-950 dark:text-amber-400 dark:hover:bg-amber-900"
                 >
                   {showLogTrip ? "Close" : "+ Log Hauling Trip"}
                 </button>
@@ -275,16 +290,16 @@ export default function Home() {
             {showLogTrip && activeTab === "hauling" && (
               <form
                 onSubmit={handleLogTrip}
-                className="flex flex-wrap items-end gap-3 border-b border-zinc-800 bg-zinc-950 px-5 py-3"
+                className="flex flex-wrap items-end gap-3 border-b border-zinc-200 bg-zinc-50 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-950"
               >
                 <div>
-                  <label className="block text-[11px] text-zinc-400">
+                  <label className="block text-[11px] text-zinc-600 dark:text-zinc-400">
                     Dump Truck
                   </label>
                   <select
                     value={tripUnitId}
                     onChange={(e) => setTripUnitId(e.target.value)}
-                    className="mt-1 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-white"
+                    className="mt-1 rounded border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
                   >
                     {units
                       .filter((u) => u.type === "Dump Truck")
@@ -296,25 +311,25 @@ export default function Home() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] text-zinc-400">
+                  <label className="block text-[11px] text-zinc-600 dark:text-zinc-400">
                     Payload (MT)
                   </label>
                   <input
                     type="number"
                     value={tripMT}
                     onChange={(e) => setTripMT(e.target.value)}
-                    className="mt-1 w-24 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-white"
+                    className="mt-1 w-24 rounded border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-zinc-400">
+                  <label className="block text-[11px] text-zinc-600 dark:text-zinc-400">
                     Fuel (L)
                   </label>
                   <input
                     type="number"
                     value={tripFuel}
                     onChange={(e) => setTripFuel(e.target.value)}
-                    className="mt-1 w-24 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-white"
+                    className="mt-1 w-24 rounded border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
                   />
                 </div>
                 <button
@@ -329,8 +344,8 @@ export default function Home() {
             {/* TAB 1: Hauling & Fleet */}
             {activeTab === "hauling" && (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-5 py-2.5 bg-zinc-950/50">
-                  <span className="text-xs text-zinc-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/70 px-5 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/50">
+                  <span className="text-xs text-zinc-600 dark:text-zinc-400">
                     Showing {filteredUnits.length} units
                   </span>
                   <div className="flex gap-1.5">
@@ -343,7 +358,7 @@ export default function Home() {
                         className={`rounded px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
                           filter === tab
                             ? "bg-amber-500 text-zinc-950"
-                            : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                            : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                         }`}
                       >
                         {tab}
@@ -354,7 +369,7 @@ export default function Home() {
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-zinc-800 bg-zinc-950 text-zinc-400">
+                    <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
                       <tr>
                         <th className="px-4 py-3 font-medium">Unit</th>
                         <th className="px-4 py-3 font-medium">Route / Bay</th>
@@ -365,7 +380,7 @@ export default function Home() {
                         <th className="px-4 py-3 font-medium">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800">
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                       {filteredUnits.map((u) => {
                         const actualRate =
                           u.payloadMT > 0 ? u.fuelLiters / u.payloadMT : 0;
@@ -374,49 +389,51 @@ export default function Home() {
                           actualRate > u.baselineLitersPerMT * 1.15;
 
                         return (
-                          <tr key={u.id} className="hover:bg-zinc-800/60">
+                          <tr key={u.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                             <td className="px-4 py-3">
-                              <div className="font-semibold text-white">
+                              <div className="font-semibold text-zinc-900 dark:text-white">
                                 {u.id}
                               </div>
-                              <div className="text-zinc-400">{u.model}</div>
+                              <div className="text-zinc-600 dark:text-zinc-400">
+                                {u.model}
+                              </div>
                             </td>
-                            <td className="px-4 py-3 text-zinc-300">
+                            <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
                               {u.route}
                             </td>
-                            <td className="px-4 py-3 text-zinc-300">
+                            <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
                               {u.trips > 0 ? u.trips : "—"}
                             </td>
-                            <td className="px-4 py-3 text-zinc-300">
+                            <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
                               {u.payloadMT > 0 ? `${u.payloadMT} MT` : "—"}
                             </td>
                             <td className="px-4 py-3">
                               <span
                                 className={
                                   fuelHigh
-                                    ? "font-semibold text-red-400"
-                                    : "text-zinc-300"
+                                    ? "font-semibold text-red-600 dark:text-red-400"
+                                    : "text-zinc-700 dark:text-zinc-300"
                                 }
                               >
                                 {u.fuelLiters} L
                               </span>
                               {fuelHigh && (
-                                <div className="text-[11px] text-red-400">
+                                <div className="text-[11px] text-red-600 dark:text-red-400">
                                   {actualRate.toFixed(2)} L/MT
                                 </div>
                               )}
                             </td>
-                            <td className="px-4 py-3 text-zinc-300">
+                            <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
                               {u.idleMinutes}m
                             </td>
                             <td className="px-4 py-3">
                               <span
                                 className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium ${
                                   u.status === "Hauling"
-                                    ? "border border-emerald-800 bg-emerald-950 text-emerald-400"
+                                    ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400"
                                     : u.status === "Idle"
-                                      ? "border border-amber-800 bg-amber-950 text-amber-400"
-                                      : "border border-red-800 bg-red-950 text-red-400"
+                                      ? "border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400"
+                                      : "border border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400"
                                 }`}
                               >
                                 {u.status}
@@ -434,7 +451,7 @@ export default function Home() {
             {/* TAB 2: Fuel & Cost Control */}
             {activeTab === "fuel" && (
               <div className="space-y-4 p-5">
-                <div className="flex items-center justify-between text-xs text-zinc-400">
+                <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
                   <span>
                     Diesel Benchmark: Rp {DIESEL_PRICE_IDR.toLocaleString()} / L
                   </span>
@@ -462,17 +479,17 @@ export default function Home() {
                       return (
                         <div
                           key={u.id}
-                          className="rounded-md border border-zinc-800 bg-zinc-950 p-3"
+                          className="rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950"
                         >
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-white">
+                            <span className="font-semibold text-zinc-900 dark:text-white">
                               {u.id} ({u.route})
                             </span>
                             <span
                               className={
                                 isHigh
-                                  ? "font-semibold text-red-400"
-                                  : "text-emerald-400"
+                                  ? "font-semibold text-red-600 dark:text-red-400"
+                                  : "text-emerald-700 dark:text-emerald-400"
                               }
                             >
                               {actual.toFixed(2)} L/MT (
@@ -480,7 +497,7 @@ export default function Home() {
                               vs {u.baselineLitersPerMT})
                             </span>
                           </div>
-                          <div className="mt-2 h-2 w-full rounded bg-zinc-800">
+                          <div className="mt-2 h-2 w-full rounded bg-zinc-200 dark:bg-zinc-800">
                             <div
                               className={`h-2 rounded ${
                                 isHigh ? "bg-red-500" : "bg-emerald-500"
@@ -488,7 +505,7 @@ export default function Home() {
                               style={{ width: `${barWidth}%` }}
                             />
                           </div>
-                          <div className="mt-1.5 flex justify-between text-[11px] text-zinc-400">
+                          <div className="mt-1.5 flex justify-between text-[11px] text-zinc-600 dark:text-zinc-400">
                             <span>
                               {u.fuelLiters} L burned | {u.payloadMT} MT hauled
                             </span>
@@ -511,35 +528,37 @@ export default function Home() {
             {/* TAB 3: Equipment Maintenance */}
             {activeTab === "maintenance" && (
               <div className="space-y-4 p-5">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                   Active Work Orders (Click status to update)
                 </h3>
                 <div className="space-y-2.5">
                   {workOrders.map((wo) => (
                     <div
                       key={wo.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-950 p-3 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950"
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold text-white">
+                          <span className="font-mono font-semibold text-zinc-900 dark:text-white">
                             {wo.id}
                           </span>
-                          <span className="font-semibold text-amber-400">
+                          <span className="font-semibold text-amber-700 dark:text-amber-400">
                             {wo.unitId}
                           </span>
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
                               wo.priority === "Critical"
-                                ? "bg-red-950 text-red-400 border border-red-800"
-                                : "bg-amber-950 text-amber-400 border border-amber-800"
+                                ? "border border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400"
+                                : "border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400"
                             }`}
                           >
                             {wo.priority}
                           </span>
                         </div>
-                        <p className="mt-1 text-zinc-300">{wo.issue}</p>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">
+                        <p className="mt-1 text-zinc-700 dark:text-zinc-300">
+                          {wo.issue}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400">
                           Assigned: {wo.assignedTo}
                         </p>
                       </div>
@@ -548,10 +567,10 @@ export default function Home() {
                         onClick={() => cycleWorkOrderStatus(wo.id)}
                         className={`rounded px-2.5 py-1 text-xs font-medium cursor-pointer ${
                           wo.status === "Resolved"
-                            ? "border border-emerald-800 bg-emerald-950 text-emerald-400"
+                            ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400"
                             : wo.status === "In Progress"
-                              ? "border border-amber-800 bg-amber-950 text-amber-400"
-                              : "border border-zinc-700 bg-zinc-800 text-zinc-200"
+                              ? "border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400"
+                              : "border border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
                         }`}
                       >
                         {wo.status}
@@ -564,19 +583,19 @@ export default function Home() {
           </div>
 
           {/* AI Shift Analyst Panel */}
-          <div className="flex flex-col rounded-lg border border-zinc-800 bg-zinc-900 p-5">
+          <div className="flex flex-col rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
                 AI Shift Analyst
               </h2>
               {source && (
-                <span className="rounded bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
+                <span className="rounded bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                   {source}
                 </span>
               )}
             </div>
 
-            <div className="mt-3 flex-1 rounded-md border border-zinc-800 bg-zinc-950 p-3 text-xs leading-relaxed text-zinc-200 whitespace-pre-wrap">
+            <div className="mt-3 flex-1 rounded-md border border-zinc-200 bg-zinc-50 p-3 text-xs leading-relaxed text-zinc-800 whitespace-pre-wrap dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
               {analysis}
             </div>
 
@@ -588,7 +607,7 @@ export default function Home() {
                     setQuestion(qp);
                     runAnalysis(qp);
                   }}
-                  className="rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] text-zinc-300 hover:bg-zinc-700 cursor-pointer"
+                  className="rounded border border-zinc-300 bg-zinc-50 px-2 py-1 text-[11px] text-zinc-700 hover:bg-zinc-100 cursor-pointer dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 >
                   {qp}
                 </button>
@@ -601,12 +620,12 @@ export default function Home() {
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Ask about fuel, idle, or maintenance..."
-                className="flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-amber-500 focus:outline-none"
+                className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 placeholder-zinc-500 focus:border-amber-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-500"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="rounded-md bg-zinc-100 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-white disabled:opacity-50 cursor-pointer"
+                className="rounded-md bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 cursor-pointer dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
                 Ask
               </button>
