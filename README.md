@@ -179,6 +179,9 @@ used by migration/seed scripts; the app uses pooled `DATABASE_URL`.
    `AI_LLM_ENABLED` / `GEMINI_API_KEY` unset unless you want external LLM spend.
 3. Run `npm run db:migrate && npm run db:seed` against the target Neon branch.
 4. Deploy from `main` (CLI `vercel --prod --yes` or the Git integration).
+5. `vercel.json` pins Vercel Functions to **`sin1` (Singapore)** so they sit
+   next to Neon `aws-ap-southeast-1` — measured `/api/ops/state` latency dropped
+   from ~2.8 s (default `iad1`) to ~0.18 s warm.
 
 ## Git Flow
 
