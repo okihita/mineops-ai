@@ -40,7 +40,6 @@ import {
 } from "@/components/ui/table";
 import LogTripDialog from "@/components/dashboard/log-trip-dialog";
 import {
-  DIESEL_PRICE_IDR,
   FUEL_VARIANCE_THRESHOLD,
   computeShiftKPIs,
   type FleetUnit,
@@ -94,12 +93,14 @@ export default function OperationsTabs({
   units,
   kpis,
   workOrders,
+  dieselPrice,
   onLogTrip,
   onSetWorkOrderStatus,
 }: {
   units: FleetUnit[];
   kpis: ShiftKpis;
   workOrders: MaintenanceOrder[];
+  dieselPrice: number;
   onLogTrip: (unitId: string, payloadMT: number, fuelLiters: number) => void;
   onSetWorkOrderStatus: (id: string, status: WorkOrderStatus) => void;
 }) {
@@ -283,7 +284,7 @@ export default function OperationsTabs({
                   Diesel benchmark
                 </p>
                 <p className="mt-0.5 text-lg font-semibold tabular-nums">
-                  Rp {DIESEL_PRICE_IDR.toLocaleString()}
+                  Rp {dieselPrice.toLocaleString()}
                   <span className="text-xs font-normal text-muted-foreground">
                     {" "}
                     / L
@@ -372,7 +373,7 @@ export default function OperationsTabs({
                         <span>
                           Cost Rp{" "}
                           {(
-                            (unit.fuelLiters * DIESEL_PRICE_IDR) /
+                            (unit.fuelLiters * dieselPrice) /
                             1_000_000
                           ).toFixed(2)}
                           M

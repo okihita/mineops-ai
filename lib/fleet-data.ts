@@ -319,7 +319,7 @@ export const INITIAL_WORK_ORDERS: MaintenanceOrder[] = [
   },
 ];
 
-export function computeShiftKPIs(units: FleetUnit[]) {
+export function computeShiftKPIs(units: FleetUnit[], dieselPrice = DIESEL_PRICE_IDR) {
   const trucks = units.filter((u) => u.type === "Dump Truck");
   const totalCoalMT = trucks.reduce((acc, u) => acc + u.payloadMT, 0);
   const truckFuelL = trucks.reduce((acc, u) => acc + u.fuelLiters, 0);
@@ -338,7 +338,7 @@ export function computeShiftKPIs(units: FleetUnit[]) {
       (u.payloadMT > 0 &&
         u.fuelLiters / u.payloadMT > u.baselineLitersPerMT * FUEL_VARIANCE_THRESHOLD)
   ).length;
-  const fuelCostIDR = totalFuelL * DIESEL_PRICE_IDR;
+  const fuelCostIDR = totalFuelL * dieselPrice;
 
   return {
     totalCoalMT,

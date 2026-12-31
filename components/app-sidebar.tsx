@@ -2,8 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Pickaxe, Workflow } from "lucide-react";
+import {
+  FuelIcon,
+  LayoutDashboard,
+  MessageSquareTextIcon,
+  Pickaxe,
+  RouteIcon,
+  SettingsIcon,
+  TruckIcon,
+  WorkflowIcon,
+  WrenchIcon,
+  type LucideIcon,
+} from "lucide-react";
 import pkg from "@/package.json";
+import { useAssistant } from "@/components/assistant/assistant-provider";
+import { useOps } from "@/components/ops-provider";
 import {
   Sidebar,
   SidebarContent,
@@ -13,28 +26,82 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const MAIN_NAV = [
+type NavItem = {
+  title: string;
+  href: string;
+  icon: LucideIcon;
+  badge?: "openWorkOrders";
+};
+
+const MAIN_NAV: NavItem[] = [
   { title: "Shift Dashboard", href: "/", icon: LayoutDashboard },
+  { title: "Fleet & Units", href: "/fleet", icon: TruckIcon },
+  { title: "Hauling Trips", href: "/trips", icon: RouteIcon },
+  { title: "Fuel & Cost", href: "/fuel", icon: FuelIcon },
+  {
+    title: "Equipment Maintenance",
+    href: "/maintenance",
+    icon: WrenchIcon,
+    badge: "openWorkOrders",
+  },
 ];
 
-const BOTTOM_NAV = [
-  { title: "Ops Workflow", href: "/ops-workflow", icon: Workflow },
+const BOTTOM_NAV: NavItem[] = [
+  { title: "Ops Workflow", href: "/ops-workflow", icon: WorkflowIcon },
+  { title: "Settings", href: "/settings", icon: SettingsIcon },
 ];
 
 export default function AppSidebar() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const { state } = useOps();
+  const { open: assistantOpen, openPanel } = useAssistant();
+  const openWorkOrders = state.workOrders.filter(
+    (order) => order.status !== "Resolved"
+  ).length;
+
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
   const closeMobileNav = () => {
     if (isMobile) setOpenMobile(false);
   };
+  const handleOpenAssistant = () => {
+    if (isMobile) setOpenMobile(false);
+    openPanel();
+  };
+
+  const renderItems = (items: NavItem[]) =>
+    items.map((item) => {
+      const active = isActive(item.href);
+      const badgeCount = item.badge === "openWorkOrders" ? openWorkOrders : 0;
+      return (
+        <SidebarMenuItem key={item.title}>
+          <SidebarMenuButton
+            asChild
+            isActive={active}
+            tooltip={item.title}
+            className="data-[active=true]:bg-amber-500/15 data-[active=true]:font-medium data-[active=true]:text-foreground dark:data-[active=true]:bg-amber-400/15"
+          >
+            <Link href={item.href} onClick={closeMobileNav}>
+              <item.icon />
+              <span>{item.title}</span>
+            </Link>
+          </SidebarMenuButton>
+          {badgeCount > 0 ? (
+            <SidebarMenuBadge aria-label={`${badgeCount} active work orders`}>
+              {badgeCount}
+            </SidebarMenuBadge>
+          ) : null}
+        </SidebarMenuItem>
+      );
+    });
 
   return (
     <Sidebar collapsible="icon" variant="inset">
@@ -63,24 +130,22 @@ export default function AppSidebar() {
           <SidebarGroupLabel>Operations</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {MAIN_NAV.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={active}
-                      tooltip={item.title}
-                      className="data-[active=true]:bg-amber-500/15 data-[active=true]:font-medium data-[active=true]:text-foreground dark:data-[active=true]:bg-amber-400/15"
-                    >
-                      <Link href={item.href} onClick={closeMobileNav}>
-                        <item.icon />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
+              {renderItems(MAIN_NAV)}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  type="button"
+                  isActive={assistantOpen}
+                  onClick={handleOpenAssistant}
+                  tooltip="Tanya Ops (⌘J)"
+                  className="data-[active=true]:bg-amber-500/15 data-[active=true]:font-medium data-[active=true]:text-foreground dark:data-[active=true]:bg-amber-400/15"
+                >
+                  <MessageSquareTextIcon />
+                  <span>Tanya Ops</span>
+                </SidebarMenuButton>
+                <SidebarMenuBadge className="font-mono text-[10px]">
+                  ⌘J
+                </SidebarMenuBadge>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -88,26 +153,7 @@ export default function AppSidebar() {
         <SidebarGroup className="mt-auto">
           <SidebarGroupLabel>Reference</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {BOTTOM_NAV.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={active}
-                      tooltip={item.title}
-                      className="data-[active=true]:bg-amber-500/15 data-[active=true]:font-medium data-[active=true]:text-foreground dark:data-[active=true]:bg-amber-400/15"
-                    >
-                      <Link href={item.href} onClick={closeMobileNav}>
-                        <item.icon />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
+            <SidebarMenu>{renderItems(BOTTOM_NAV)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

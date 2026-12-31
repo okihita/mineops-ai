@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import ThemeToggle from "@/components/theme-toggle";
+import AssistantTrigger from "@/components/assistant/assistant-trigger";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -53,6 +54,7 @@ export default function PageHeader({
       </Breadcrumb>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {children}
+        <AssistantTrigger />
         <ThemeToggle />
       </div>
     </header>
