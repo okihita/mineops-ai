@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Demo evidence graphic: rear right tyre cut">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#27272a" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="800" fill="#18181b"/>
+  <rect width="1200" height="800" fill="url(#grid)"/>
+  <rect x="48" y="48" width="1104" height="704" rx="24" fill="#1f1f23" stroke="#3f3f46" stroke-width="4"/>
+  <rect x="84" y="84" width="268" height="46" rx="10" fill="#f59e0b"/>
+  <text x="218" y="114" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#18181b">DEMO EVIDENCE</text>
+  <text x="1116" y="114" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#a1a1aa">Seeded illustration — not a site photo</text>
+  <circle cx="440" cy="430" r="210" fill="#111113" stroke="#52525b" stroke-width="26"/>
+  <circle cx="440" cy="430" r="140" fill="#27272a" stroke="#71717a" stroke-width="10"/>
+  <circle cx="440" cy="430" r="62" fill="#3f3f46"/>
+  <g fill="#a1a1aa" transform="translate(440 430)">
+    <rect x="-12" y="-200" width="24" height="52" rx="6"/>
+    <rect x="-12" y="148" width="24" height="52" rx="6"/>
+    <rect x="-200" y="-12" width="52" height="24" rx="6"/>
+    <rect x="148" y="-12" width="52" height="24" rx="6"/>
+  </g>
+  <path d="M615 372 q46 58 -6 122" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round"/>
+  <path d="M602 382 q36 47 -5 98" fill="none" stroke="#fca5a5" stroke-width="4" stroke-dasharray="10 10"/>
+  <rect x="760" y="280" width="340" height="292" rx="18" fill="#18181b" stroke="#3f3f46" stroke-width="3"/>
+  <text x="790" y="326" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#f59e0b" font-weight="700">DT-104 · REAR RIGHT OUTER TYRE</text>
+  <text x="790" y="372" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#fafafa">Cut ~4 cm, cords visible</text>
+  <text x="790" y="412" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#a1a1aa">Inspector: Andi Saputra · Field Supervisor</text>
+  <text x="790" y="444" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#a1a1aa">Shift: Day · Check: FC-1001</text>
+  <text x="790" y="476" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#a1a1aa">Action: Unit held in workshop bay</text>
+  <text x="790" y="534" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#ef4444" font-weight="700">FAIL — replacement required before next shift</text>
+  <text x="84" y="690" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#71717a">MineOps AI · P2H field evidence · illustration for demo data</text>
+</svg>

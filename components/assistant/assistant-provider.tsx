@@ -162,6 +162,51 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           shiftId: state.shiftId,
           units,
           workOrders: state.workOrders,
+          fieldChecks: state.fieldChecks.map((check) => ({
+            code: check.code,
+            unitId: check.unitId,
+            checkType: check.checkType,
+            inspectorName: check.inspectorName,
+            status: check.status,
+            failedCount: check.failedCount,
+            checkedAt: check.checkedAt,
+            workOrderId: check.workOrderId,
+            failedItems: check.items
+              .filter((item) => item.result === "fail")
+              .map((item) => ({
+                label: item.label,
+                note: item.note,
+                photoUrl: item.photoUrl,
+              })),
+          })),
+          shipments: state.shipments.map((shipment) => ({
+            bargeName: shipment.bargeName,
+            tugName: shipment.tugName,
+            status: shipment.status,
+            coalMT: shipment.coalMT,
+            qualityGAR: shipment.qualityGAR,
+            moisturePct: shipment.moisturePct,
+            ashPct: shipment.ashPct,
+            sulphurPct: shipment.sulphurPct,
+            laycanStart: shipment.laycanStart,
+            laycanEnd: shipment.laycanEnd,
+            demurrageUSD: shipment.demurrageUSD,
+            remarks: shipment.remarks,
+          })),
+          portMetrics: state.portMetrics
+            ? {
+                stockpileMT: state.portMetrics.stockpileMT,
+                crushedMTToday: state.portMetrics.crushedMTToday,
+                weighedMTToday: state.portMetrics.weighedMTToday,
+                bargeLoadedMTToday: state.portMetrics.bargeLoadedMTToday,
+                qualityGAR: state.portMetrics.qualityGAR,
+                moisturePct: state.portMetrics.moisturePct,
+                ashPct: state.portMetrics.ashPct,
+                sulphurPct: state.portMetrics.sulphurPct,
+                draftSurveyVariancePct:
+                  state.portMetrics.draftSurveyVariancePct,
+              }
+            : null,
           tripsCount: state.trips.filter(
             (trip) => trip.shiftId === state.shiftId
           ).length,

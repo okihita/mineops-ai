@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Demo evidence graphic: hydraulic hose seep">
+  <rect width="1200" height="800" fill="#18181b"/>
+  <rect x="48" y="48" width="1104" height="704" rx="24" fill="#1f1f23" stroke="#3f3f46" stroke-width="4"/>
+  <rect x="84" y="84" width="292" height="46" rx="10" fill="#f59e0b"/>
+  <text x="230" y="114" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#18181b">DEMO EVIDENCE</text>
+  <text x="1116" y="114" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#a1a1aa">Seeded illustration — not a site photo</text>
+  <rect x="160" y="300" width="560" height="70" rx="35" fill="#27272a" stroke="#52525b" stroke-width="8"/>
+  <rect x="330" y="260" width="160" height="150" rx="22" fill="#3f3f46" stroke="#71717a" stroke-width="8"/>
+  <path d="M430 410 q-16 52 26 74 q-22 38 18 58" fill="none" stroke="#f59e0b" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="512" cy="385" r="22" fill="#ef4444" opacity="0.9"/>
+  <path d="M484 382 l-56 32 m56-32 l-48 60" stroke="#fca5a5" stroke-width="5" stroke-linecap="round"/>
+  <rect x="760" y="280" width="340" height="292" rx="18" fill="#18181b" stroke="#3f3f46" stroke-width="3"/>
+  <text x="790" y="326" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#f59e0b" font-weight="700">EX-07 · BOOM HOSE</text>
+  <text x="790" y="372" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#fafafa">Hydraulic seep at cylinder seal</text>
+  <text x="790" y="412" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#a1a1aa">Inspector: Andi Saputra · Field Supervisor</text>
+  <text x="790" y="444" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#a1a1aa">Shift: Day · Check: FC-1003</text>
+  <text x="790" y="476" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#a1a1aa">Action: Work order WO-2042 raised</text>
+  <text x="790" y="534" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#f59e0b" font-weight="700">FAIL — pressure test required</text>
+  <text x="84" y="690" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#71717a">MineOps AI · P2H field evidence · illustration for demo data</text>
+</svg>

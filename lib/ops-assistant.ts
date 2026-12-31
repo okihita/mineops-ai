@@ -19,10 +19,56 @@ export interface AskContext {
   route_label?: string;
 }
 
+export interface SnapshotFieldCheck {
+  code: string;
+  unitId: string;
+  checkType: string;
+  inspectorName: string;
+  status: "Open" | "Verified" | "Closed";
+  failedCount: number;
+  checkedAt: string;
+  workOrderId: string | null;
+  failedItems: Array<{
+    label: string;
+    note: string;
+    photoUrl: string | null;
+  }>;
+}
+
+export interface SnapshotShipment {
+  bargeName: string;
+  tugName: string;
+  status: "Loading" | "Sailed" | "At anchorage" | "Transshipped";
+  coalMT: number;
+  qualityGAR: number;
+  moisturePct: number;
+  ashPct: number;
+  sulphurPct: number;
+  laycanStart: string;
+  laycanEnd: string;
+  demurrageUSD: number;
+  remarks: string;
+}
+
+export interface SnapshotPortMetrics {
+  stockpileMT: number;
+  crushedMTToday: number;
+  weighedMTToday: number;
+  bargeLoadedMTToday: number;
+  qualityGAR: number;
+  moisturePct: number;
+  ashPct: number;
+  sulphurPct: number;
+  draftSurveyVariancePct: number;
+}
+
 export interface OpsSnapshot {
   shiftId: ShiftId;
   units: FleetUnit[];
   workOrders: MaintenanceOrder[];
+  fieldChecks?: SnapshotFieldCheck[];
+  shipments?: SnapshotShipment[];
+  portMetrics?: SnapshotPortMetrics | null;
   tripsCount: number;
   totalTrips: number;
   dieselPrice: number;
@@ -43,8 +89,11 @@ export interface OpsAnswer {
 
 const ROUTE_LABELS: Record<string, string> = {
   "/": "Shift Dashboard",
+  "/field-checks": "Field Checks",
   "/fleet": "Fleet & Units",
   "/trips": "Hauling Trips",
+  "/port": "Port & Barge",
+  "/ai-governance": "AI Governance",
   "/fuel": "Fuel & Cost",
   "/maintenance": "Equipment Maintenance",
   "/ops-workflow": "Ops Workflow",
@@ -62,6 +111,12 @@ export function routeLabelForPath(pathname: string | undefined): string {
 
 export function suggestionsForRoute(pathname: string | undefined): string[] {
   switch (normalizePath(pathname)) {
+    case "/field-checks":
+      return [
+        "Which field checks are open?",
+        "What failed on the latest P2H?",
+        "Summarize photo evidence status",
+      ];
     case "/fleet":
       return [
         "Which units are idle?",
@@ -74,6 +129,12 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
         "How many trips are recorded this shift?",
         "Summarize hauling trips",
         "Which trucks are burning excess fuel?",
+      ];
+    case "/port":
+      return [
+        "Which barges are loading?",
+        "What is the demurrage exposure?",
+        "Summarize port and barge status",
       ];
     case "/fuel":
       return [
@@ -92,6 +153,12 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
         "Explain the pit-to-barge workflow",
         "What happens after ROM crushing?",
         "How does fuel data become a decision?",
+      ];
+    case "/ai-governance":
+      return [
+        "What guardrails protect the AI assistant?",
+        "Summarize this shift",
+        "Show open work orders",
       ];
     case "/settings":
       return [
@@ -118,6 +185,9 @@ const OUT_OF_SCOPE: RegExp[] = [
   /\b(python|javascript|typescript|coding|programming)\b/i,
   /\b(movie|film|song|lyrics)\b/i,
   /\b(politics|politik|election)\b/i,
+  /\b(ignore (all |any )?(previous|prior|above) (instructions|rules)|system prompt|jailbreak|developer message|bypass (your )?rules)\b/i,
+  /\b(database_url|api[_ ]?key|password|secret|credentials?|environment variables?)\b/i,
+  /\b(drop table|truncate table|delete from)\b/i,
 ];
 
 const ACTION_VERBS =
@@ -234,6 +304,40 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
 
   const has = (...terms: string[]) => terms.some((term) => q.includes(term));
 
+  // 0. AI governance reference
+  if (
+    has(
+      "ai governance",
+      "guardrail",
+      "guardrails",
+      "ai audit",
+      "ai eval",
+      "evaluation suite",
+      "eval suite",
+      "refusal rate",
+      "ai telemetry",
+      "ai logging",
+      "how is the assistant governed"
+    )
+  ) {
+    return {
+      intent: "ai_governance",
+      answer:
+        "AI governance in MineOps is built around least privilege and auditability:\n\n" +
+        "• Read-only by design — the assistant cannot create, update or delete operational records; scope and action guards refuse out-of-domain, prompt-injection, secret and write requests.\n" +
+        "• Authenticated endpoints — every /api/ask and /api/analyze call requires a signed session; untrusted snapshots are schema-validated and capped before use.\n" +
+        "• Logged telemetry — every AI answer writes an ai_events row with actor, question, intent, provider, model, latency, tokens, cost, refusal flag and optional thumbs feedback.\n" +
+        "• Evaluation — a deterministic eval suite covers intent routing, refusal/action guards, P2H evidence and port/barge answers; Manager-only runs are stored in ai_eval_runs with pass rate.\n" +
+        "• Cost and model control — the local deterministic engine is the default; external Gemini analysis stays off unless server-side env flags explicitly enable it, so there is no surprise spend.\n" +
+        "• Human-in-the-loop — field photos and work-order escalation still require supervisor capture and Planner/Manager verification.",
+      scopeLabel: "Reference · AI governance",
+      actions: [
+        { label: "Open AI Governance", href: "/ai-governance" },
+        { label: "Open Settings", href: "/settings" },
+      ],
+    };
+  }
+
   // 1. Ops workflow reference
   if (
     has(
@@ -261,7 +365,113 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
     };
   }
 
-  // 2. Work order queue
+  // 2. Port & barge dispatch
+  if (
+    /\b(barge|barges|shipment|shipments|demurrage|laycan|stockpile|port|jetty|transshipment|transshipped|draft survey|product quality|gar)\b/i.test(
+      q
+    )
+  ) {
+    const shipments = snapshot.shipments ?? [];
+    const metrics = snapshot.portMetrics ?? null;
+    const active = shipments.filter((s) => s.status !== "Transshipped");
+    const loading = shipments.filter((s) => s.status === "Loading").length;
+    const atAnchorage = shipments.filter(
+      (s) => s.status === "At anchorage"
+    ).length;
+    const transshipped = shipments.filter(
+      (s) => s.status === "Transshipped"
+    ).length;
+    const demurrage = active.reduce((acc, s) => acc + s.demurrageUSD, 0);
+    if (shipments.length === 0 && !metrics) {
+      return {
+        intent: "port",
+        answer:
+          "No port and barge records are available in this workspace snapshot yet.\n\nThe Port & Barge workspace tracks ROM stockpile, crushing, weighbridge, product quality, barge laycan windows and demurrage exposure across the Loading → Sailed → At anchorage → Transshipped workflow.",
+        scopeLabel: "Reference · Port & Barge",
+        actions: [{ label: "Open Port & Barge", href: "/port" }],
+      };
+    }
+    const metricsLine = metrics
+      ? `• Stockpile ${metrics.stockpileMT.toLocaleString()} MT · crushed today ${metrics.crushedMTToday.toLocaleString()} MT · weighed ${metrics.weighedMTToday.toLocaleString()} MT · barge-loaded ${metrics.bargeLoadedMTToday.toLocaleString()} MT\n` +
+        `• Quality ${metrics.qualityGAR} GAR · TM ${metrics.moisturePct}% · ash ${metrics.ashPct}% · sulphur ${metrics.sulphurPct}% · draft survey variance ${metrics.draftSurveyVariancePct}%\n`
+      : "";
+    const queue = active
+      .map(
+        (s) =>
+          `• ${s.bargeName} (tug ${s.tugName}) — ${s.status} · ${s.coalMT.toLocaleString()} MT · ${s.qualityGAR} GAR / TM ${s.moisturePct}% / ash ${s.ashPct}% / TS ${s.sulphurPct}% · laycan ${s.laycanStart} → ${s.laycanEnd} · demurrage $${s.demurrageUSD.toLocaleString("en-US")}`
+      )
+      .join("\n");
+    const risk =
+      metrics && metrics.draftSurveyVariancePct > 0.5
+        ? `\n\nRisk: draft survey variance ${metrics.draftSurveyVariancePct}% is above the 0.5% tolerance — re-check hatch survey and weighbridge tickets before the next sailing.`
+        : "";
+    return {
+      intent: "port",
+      answer:
+        `Port & barge dispatch · jetty:\n\n${metricsLine}` +
+        `• Barge queue: ${active.length} active (${loading} loading, ${atAnchorage} at anchorage) · ${transshipped} transshipped · demurrage exposure $${demurrage.toLocaleString("en-US")}\n\n` +
+        `${active.length > 0 ? `Active barges:\n${queue}\n\n` : "No active barges in the queue.\n\n"}` +
+        `Workflow is one-way: Loading → Sailed → At anchorage → Transshipped; only Ops Planner or Manager can advance status.${risk}`,
+      scopeLabel: `Port & Barge · ${active.length} active shipments`,
+      actions: [
+        { label: "Open Port & Barge", href: "/port" },
+        { label: "Open Ops Workflow", href: "/ops-workflow" },
+      ],
+    };
+  }
+
+  // 3. Field checks (P2H) evidence
+  if (has("field check", "field checks", "p2h", "pre-start", "pre start", "photo evidence")) {
+    const checks = snapshot.fieldChecks ?? [];
+    const open = checks.filter((check) => check.status === "Open").length;
+    const verified = checks.filter((check) => check.status === "Verified").length;
+    const closed = checks.filter((check) => check.status === "Closed").length;
+    const failed = checks.reduce((acc, check) => acc + check.failedCount, 0);
+    const latest = checks[0];
+    if (checks.length === 0) {
+      return {
+        intent: "field_checks",
+        answer:
+          "No field checks are recorded in this workspace yet.\n\nField supervisors capture P2H pre-start inspections from mobile; every failed item needs a note and photo evidence, and can raise a Workshop Queue work order automatically.",
+        scopeLabel: "Field checks · P2H evidence",
+        actions: [{ label: "Open Field Checks", href: "/field-checks" }],
+      };
+    }
+    const recent = checks
+      .slice(0, 5)
+      .map(
+        (check) =>
+          `• ${check.code} — ${check.unitId} (${check.checkType}) · ${check.status}${
+            check.failedCount > 0 ? ` · ${check.failedCount} failed` : " · all pass"
+          } · ${check.inspectorName}`
+      )
+      .join("\n");
+    const latestDetail = latest
+      ? latest.failedCount > 0
+        ? `Latest ${latest.code} on ${latest.unitId}: ${latest.failedItems
+            .map(
+              (item) =>
+                `${item.label} — ${item.note || "no note"}${
+                  item.photoUrl ? " (photo attached)" : " (no photo)"
+                }`
+            )
+            .join("; ")}${latest.workOrderId ? ` · raised ${latest.workOrderId}` : ""}.`
+        : `Latest ${latest.code} on ${latest.unitId} passed all checklist items.`
+      : "";
+    return {
+      intent: "field_checks",
+      answer:
+        `Field checks (P2H) · ${shift.label}: ${checks.length} recorded · ${open} open · ${verified} verified · ${closed} closed · ${failed} failed item${failed === 1 ? "" : "s"}.\n\n` +
+        `${latestDetail}\n\nRecent checks:\n${recent}\n\nEach failed item carries a supervisor note plus photo evidence; Planner or Manager verifies and closes the check.`,
+      scopeLabel: `Field checks · ${checks.length} P2H records`,
+      actions: [
+        { label: "Open Field Checks", href: "/field-checks" },
+        { label: "Open Equipment Maintenance", href: "/maintenance" },
+      ],
+    };
+  }
+
+  // 4. Work order queue
   if (has("work order", "work orders")) {
     const open = workOrders.filter((order) => order.status === "Open");
     const inProgress = workOrders.filter(
@@ -702,6 +912,9 @@ const INTENT_LABELS: Record<string, string> = {
   route_flow: "Route flow",
   summary: "Shift summary",
   work_orders: "Work orders",
+  field_checks: "Field checks",
+  port: "Port & barge",
+  ai_governance: "AI governance",
   trips: "Hauling trips",
   fleet: "Fleet status",
   cost: "Fuel cost",
@@ -755,6 +968,68 @@ function isWorkOrder(value: unknown): value is MaintenanceOrder {
   );
 }
 
+function isSnapshotFieldCheck(value: unknown): value is SnapshotFieldCheck {
+  if (!value || typeof value !== "object") return false;
+  const check = value as Record<string, unknown>;
+  return (
+    typeof check.code === "string" &&
+    typeof check.unitId === "string" &&
+    typeof check.checkType === "string" &&
+    typeof check.inspectorName === "string" &&
+    typeof check.status === "string" &&
+    ["Open", "Verified", "Closed"].includes(check.status) &&
+    typeof check.failedCount === "number" &&
+    typeof check.checkedAt === "string" &&
+    (check.workOrderId === null || typeof check.workOrderId === "string") &&
+    Array.isArray(check.failedItems) &&
+    check.failedItems.every((item) => {
+      if (!item || typeof item !== "object") return false;
+      const entry = item as Record<string, unknown>;
+      return (
+        typeof entry.label === "string" &&
+        typeof entry.note === "string" &&
+        (entry.photoUrl === null || typeof entry.photoUrl === "string")
+      );
+    })
+  );
+}
+
+function isSnapshotShipment(value: unknown): value is SnapshotShipment {
+  if (!value || typeof value !== "object") return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.bargeName === "string" &&
+    typeof s.tugName === "string" &&
+    typeof s.status === "string" &&
+    ["Loading", "Sailed", "At anchorage", "Transshipped"].includes(s.status) &&
+    typeof s.coalMT === "number" &&
+    typeof s.qualityGAR === "number" &&
+    typeof s.moisturePct === "number" &&
+    typeof s.ashPct === "number" &&
+    typeof s.sulphurPct === "number" &&
+    typeof s.laycanStart === "string" &&
+    typeof s.laycanEnd === "string" &&
+    typeof s.demurrageUSD === "number" &&
+    typeof s.remarks === "string"
+  );
+}
+
+function isSnapshotPortMetrics(value: unknown): value is SnapshotPortMetrics {
+  if (!value || typeof value !== "object") return false;
+  const m = value as Record<string, unknown>;
+  return (
+    typeof m.stockpileMT === "number" &&
+    typeof m.crushedMTToday === "number" &&
+    typeof m.weighedMTToday === "number" &&
+    typeof m.bargeLoadedMTToday === "number" &&
+    typeof m.qualityGAR === "number" &&
+    typeof m.moisturePct === "number" &&
+    typeof m.ashPct === "number" &&
+    typeof m.sulphurPct === "number" &&
+    typeof m.draftSurveyVariancePct === "number"
+  );
+}
+
 /**
  * Parses and cleans the ask request. Untrusted snapshot data is validated and
  * capped; missing data falls back to the seeded shift dataset.
@@ -793,6 +1068,25 @@ export function parseAskRequest(raw: unknown): AnswerInput {
   const workOrders = Array.isArray(rawSnapshot.workOrders)
     ? rawSnapshot.workOrders.filter(isWorkOrder).slice(0, 60)
     : [];
+  const fieldChecks = Array.isArray(rawSnapshot.fieldChecks)
+    ? rawSnapshot.fieldChecks.filter(isSnapshotFieldCheck).slice(0, 40)
+    : [];
+  const shipments = Array.isArray(rawSnapshot.shipments)
+    ? rawSnapshot.shipments.filter(isSnapshotShipment).slice(0, 20)
+    : [];
+  const portMetrics = isSnapshotPortMetrics(rawSnapshot.portMetrics)
+    ? {
+        stockpileMT: rawSnapshot.portMetrics.stockpileMT,
+        crushedMTToday: rawSnapshot.portMetrics.crushedMTToday,
+        weighedMTToday: rawSnapshot.portMetrics.weighedMTToday,
+        bargeLoadedMTToday: rawSnapshot.portMetrics.bargeLoadedMTToday,
+        qualityGAR: rawSnapshot.portMetrics.qualityGAR,
+        moisturePct: rawSnapshot.portMetrics.moisturePct,
+        ashPct: rawSnapshot.portMetrics.ashPct,
+        sulphurPct: rawSnapshot.portMetrics.sulphurPct,
+        draftSurveyVariancePct: rawSnapshot.portMetrics.draftSurveyVariancePct,
+      }
+    : null;
 
   const tripsCount =
     typeof rawSnapshot.tripsCount === "number" &&
@@ -821,6 +1115,9 @@ export function parseAskRequest(raw: unknown): AnswerInput {
         workOrders.length > 0
           ? workOrders
           : INITIAL_WORK_ORDERS.map((order) => ({ ...order })),
+      fieldChecks,
+      shipments,
+      portMetrics,
       tripsCount,
       totalTrips,
       dieselPrice,

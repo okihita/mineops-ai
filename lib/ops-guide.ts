@@ -99,6 +99,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/port": {
+    title: "Port & Barge tour",
+    steps: [
+      {
+        id: "stockpile",
+        label: "Read the jetty control-room snapshot",
+        detail:
+          "Stockpile MT, crushed/weighed/barge-loaded today, product quality and draft survey variance live at the top.",
+      },
+      {
+        id: "demurrage",
+        label: "Check demurrage exposure",
+        detail:
+          "Active barges accrue USD demurrage; the summary exposes the total and flags a draft survey variance above 0.5%.",
+      },
+      {
+        id: "advance",
+        label: "Advance a barge one workflow step",
+        detail:
+          "Loading → Sailed → At anchorage → Transshipped. The server rejects skipping steps; Planner or Manager only.",
+      },
+      {
+        id: "audit",
+        label: "Every status change is audit-logged",
+        detail:
+          "Shipment status updates write a before/after audit row with the signed-in user and timestamp.",
+      },
+    ],
+  },
   "/fuel": {
     title: "Fuel & Cost tour",
     steps: [
@@ -151,6 +180,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/field-checks": {
+    title: "Field Checks (P2H) tour",
+    steps: [
+      {
+        id: "create",
+        label: "Start a new field check",
+        detail:
+          "Pick a unit on the active shift; the checklist template adapts to Dump Truck, Excavator or Dozer.",
+      },
+      {
+        id: "fail",
+        label: "Record a failed item with photo evidence",
+        detail:
+          "Switch an item to Fail, add a note and take a photo. The browser compresses the image before upload.",
+      },
+      {
+        id: "workorder",
+        label: "Raise a work order from the check",
+        detail:
+          "Keep the checkbox ticked to create a Workshop Queue work order automatically; safety-critical failures get High priority.",
+      },
+      {
+        id: "verify",
+        label: "Verify and close the check",
+        detail:
+          "Planner or Manager verifies the failed item, then closes it once the defect is rectified.",
+      },
+    ],
+  },
   "/ops-workflow": {
     title: "Ops Workflow tour",
     steps: [
@@ -173,6 +231,35 @@ const GUIDES: Record<string, GuidePlan> = {
         id: "triggers",
         label: "Review KPI triggers",
         detail: "The table maps formulas and thresholds to typical actions.",
+      },
+    ],
+  },
+  "/ai-governance": {
+    title: "AI Governance tour",
+    steps: [
+      {
+        id: "controls",
+        label: "Review the active controls",
+        detail:
+          "Read-only guards, session auth, telemetry, model/cost controls, evaluation and human-in-the-loop are each mapped to code.",
+      },
+      {
+        id: "telemetry",
+        label: "Inspect logged AI calls",
+        detail:
+          "Every /api/ask and /api/analyze call lands in ai_events with actor, intent, provider, latency, tokens, cost and refusal flag.",
+      },
+      {
+        id: "eval",
+        label: "Run the deterministic evaluation",
+        detail:
+          "The 28-case suite runs live; Manager-only 'Run evaluation & save' persists pass rate and case results into ai_eval_runs.",
+      },
+      {
+        id: "feedback",
+        label: "Record thumbs feedback",
+        detail:
+          "Feedback updates ai_events.helpful and writes an audit row; helpful rate recalculates on the summary cards.",
       },
     ],
   },
