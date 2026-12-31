@@ -12,6 +12,7 @@ import {
   Pickaxe,
   RouteIcon,
   SettingsIcon,
+  ShipIcon,
   TruckIcon,
   WorkflowIcon,
   WrenchIcon,
@@ -58,6 +59,7 @@ const MAIN_NAV: NavItem[] = [
   { title: "Field Checks", href: "/field-checks", icon: ClipboardCheckIcon },
   { title: "Fleet & Units", href: "/fleet", icon: TruckIcon },
   { title: "Hauling Trips", href: "/trips", icon: RouteIcon },
+  { title: "Port & Barge", href: "/port", icon: ShipIcon },
   { title: "Fuel & Cost", href: "/fuel", icon: FuelIcon },
   {
     title: "Equipment Maintenance",
