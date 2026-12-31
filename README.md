@@ -1,46 +1,209 @@
-# MineOps AI — Coal Hauling, Fleet & Fuel Operations MIS
+# MineOps AI — Coal Hauling, Fleet, Fuel & Port Operations MIS
+
+[![CI](https://github.com/okihita/mineops-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/okihita/mineops-ai/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live-mineops--ai.vercel.app-000?logo=vercel&logoColor=white)](https://mineops-ai.vercel.app)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)](https://nextjs.org)
+[![Postgres](https://img.shields.io/badge/Neon-Postgres-00E599?logo=postgresql&logoColor=white)](https://neon.tech)
+
+> **Live demo:** https://mineops-ai.vercel.app → one click signs you in as a demo
+> persona (Field Supervisor, Ops Planner, Operations Manager).
 
 ## Why I Built This
-I built **MineOps AI** as a live, working proof-of-concept for the **Senior Full Stack Engineer & AI Management** role at **PT Kahayan Pelayaran Nusantara** ([Jobstreet Posting](https://id.jobstreet.com/id/job/96672071)).
 
-Instead of just sending a resume, this project demonstrates end-to-end execution across the core operational requirements of mining digital transformation:
+**MineOps AI** is my working proof-of-work for the **Senior Full Stack Engineer &
+AI Management** role at **PT Kahayan Pelayaran Nusantara**
+([Jobstreet posting](https://id.jobstreet.com/id/job/96672071)). It is a
+production-shaped operations MIS for a fictional Kalimantan open-pit coal
+operation — pit → ROM stockpile → crusher → weighbridge → jetty → barge
+transshipment — with a real Postgres database, authenticated RBAC, photo
+evidence capture and governed AI, not a static mock.
 
-- **Production & Hauling Monitoring:** Day/Night shift KPI strip for coal hauled (MT vs target), active fleet, fuel rate vs flag limit, cycle time and anomalies — plus a persistent hauling trip ledger (120 seeded trips, filters, pagination, CSV export, validated manual trip logging).
-- **Fleet & Units workspace:** searchable/filterable fleet roster with unit detail sheets (fuel variance vs baseline, service hours remaining, recent trips, related work orders).
-- **Fuel Management & Cost Control:** per-truck `L/MT` vs baseline variance, cost by route, fuel issue ledger with logging dialog, and an editable diesel benchmark.
-- **Heavy Equipment Maintenance:** shared work-order queue (create, update status), preventive maintenance schedule sorted by engine hours, and a live sidebar badge for active orders.
-- **Ops Workflow reference:** pit-to-barge workflow page with two Mermaid diagrams, stage-by-stage cards, support lanes and KPI/anomaly triggers.
-- **Tanya Ops right-side assistant:** docked panel at ≥1280px, collapsed rail when closed, mobile sheet and sidebar entry, shared conversation, route-aware suggestion chips, deep-link actions, read-only guardrails and a **Panduan** page guide with persisted progress (`⌘J` / `Ctrl+J`).
-- **Workspace settings:** diesel price, light/dark theme, demo dataset stats and a reset-demo confirmation.
+The application is a full-stack Next.js 16 (App Router) app deployed on Vercel
+against Neon Postgres. All tonnage, fuel, quality, people and photo data are
+fictional demo values; this project is not affiliated with PT Kahayan Pelayaran
+Nusantara.
 
-## Screens & Data
-| Route | Purpose |
+| JD area | What is in this repo |
 |---|---|
-| `/` | Shift Dashboard (KPIs, workspace cards for Fleet/Trips/Fuel/Maintenance, AI Shift Analyst) |
-| `/fleet` | Fleet & Units roster with detail sheet |
-| `/trips` | Hauling Trips ledger |
-| `/fuel` | Fuel & Cost control |
-| `/maintenance` | Equipment Maintenance |
-| `/ops-workflow` | Ops Workflow reference with Mermaid diagrams |
-| `/settings` | Workspace settings and demo reset |
+| Full-stack delivery | Next.js 16 + React 19 + TypeScript, 20 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
+| Mining domain | Shift dashboard (MT vs target, active fleet, L/MT vs flag limit, cycle time), hauling ledger, fuel variance & cost, P2H pre-start checks with photo evidence, work-order queue + preventive schedule, port stockpile / quality / laycan / demurrage, staged barge workflow, pit-to-barge reference |
+| AI Management | Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 28-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
+| Auth, RBAC & security | Signed HTTP-only JWT sessions, server-side page gate (`proxy.ts`), 3 field roles with permission matrix enforced in every write route, rate-limited demo reset, security headers, image MIME/size validation |
+| Evidence & UX | Mobile-first P2H check dialog, camera capture + client-side image compression, required photo per failed item, automatic work order with safety-critical priority, authenticated attachment endpoint, light/dark theme, docked assistant on desktop + sheet/mobile |
+| Testing & DevOps | 36 unit tests (Vitest) across RBAC, KPI engine, P2H templates, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
 
-Demo data is seeded and persisted in browser `localStorage` (`mineops.ops.v1`) — no database, auth or server persistence. Reset it from **Settings → Reset demo data**. Figures are illustrative.
+## Architecture
 
-## Tech Stack
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui (radix-ui), lucide-react, Sonner, Mermaid 13
-- **Backend routes:** `/api/analyze` (AI Shift Analyst) and `/api/ask` (Tanya Ops grounded answer engine)
-- **AI:** deterministic local engine by default; optional server-side Google Gemini (`GEMINI_API_KEY`) for `/api/analyze`
+```mermaid
+flowchart LR
+  Browser --> Next[Next.js 16 App Router]
+  Next --> Proxy[proxy.ts session gate]
+  Next --> API[API routes: auth, ops, field-checks, shipments, AI]
+  API --> DB[(Neon Postgres)]
+  API --> Blob[(Vercel Blob)]
+  API -. fallback .-> DB
+  API --> Engine[Deterministic AI engine]
+  API -. optional gated .-> Gemini[Gemini 2.5 Flash]
+```
+
+- **Auth:** passwordless demo sign-in issues a signed JWT in an HTTP-only
+  cookie (`jose`, HS256, server-only `AUTH_SECRET`). `proxy.ts` redirects
+  unauthenticated page requests to `/login`; every API route checks the session
+  itself. No secrets are exposed to the browser.
+- **State:** the browser keeps only UI preferences (theme, assistant panel,
+  guide progress, active shift) in `localStorage`. Every operational record is
+  fetched from `/api/ops/state` and every mutation goes through an authenticated
+  API route, inside a Postgres transaction, with an `audit_log` row.
+- **Attachments:** field-check photos and fuel receipts are resized/re-encoded
+  in the browser (`lib/image-compress.ts`) before upload. The server accepts
+  JPEG/PNG/WebP up to 1.5 MB, stores to Vercel Blob when
+  `BLOB_READ_WRITE_TOKEN` is configured, otherwise falls back to Postgres
+  `bytea`. Images are served through `/api/attachments/[id]/content`, which
+  requires a signed session.
+
+## Demo Access & RBAC
+
+Sign in at `/login` as one of three seeded personas — no password because this
+is a portfolio demo; production would use an OIDC/SSO identity provider with
+the same server-side permission model.
+
+| Persona | Role | Can do |
+|---|---|---|
+| Andi Saputra | Field Supervisor | Create P2H checks with photos, log trips and fuel issues |
+| Sari Wulandari | Ops Planner | Above + create/update work orders, verify/close P2H checks, advance barge status |
+| Rudi Hartono | Operations Manager | Above + change diesel price, reset demo data, view AI governance and persist eval runs |
+
+Permissions are defined once in `lib/rbac.ts`: `trip:create`,
+`fuel_issue:create`, `work_order:create`, `work_order:update`,
+`field_check:create`, `field_check:verify`, `attachment:create`,
+`port:update`, `settings:update`, `demo:reset`, `ai_governance:view`,
+`ai:evaluate`. The UI hides/disables controls by role, and the API returns
+`403` with the missing permission if bypassed.
+
+## Workspaces
+
+| Route | What it does |
+|---|---|
+| `/login` | One-click demo personas with role descriptions; session refresh |
+| `/` | Shift Dashboard: KPI strip, 6 workspace cards (Field Checks, Fleet, Trips, Port, Fuel, Maintenance), AI Shift Analyst |
+| `/field-checks` | P2H pre-start inspections: summary counts, evidence cards with photos, verify → close workflow, auto-raised work orders. **New field check** opens a mobile-first dialog that adapts the checklist to Dump Truck / Excavator / Dozer; failed items require a note + photo |
+| `/fleet` | Search/filter roster, unit detail sheet with fuel variance, service hours, recent trips, field checks and work orders |
+| `/trips` | Hauling ledger (10/page, filters, CSV, manual trip logging at the top, per-trip diesel price snapshot for cost) |
+| `/port` | Jetty control room: stockpile/crushed/weighed/loaded MT, product quality (GAR, TM, ash, sulphur), draft-survey variance warning, barge queue with laycan + demurrage, one-step-at-a-time status workflow |
+| `/fuel` | L/MT vs baseline flags, route cost, fuel-issue ledger with optional pressure-test/receipt photo upload |
+| `/maintenance` | Work-order queue (create, status transitions) and preventive schedule sorted by engine hours |
+| `/ops-workflow` | Pit-to-barge reference with two Mermaid diagrams, stage cards, support lanes and KPI triggers |
+| `/ai-governance` | **Manager-only:** AI telemetry stats, active governance controls, live 28-case eval suite, saved runs, recent AI events with thumbs feedback |
+| `/settings` | Diesel price benchmark (Manager-only write), appearance, dataset stats and guarded demo reset (Manager-only, 10 s rate limit) |
+
+Tanya Ops is docked on the right at ≥1280 px, collapses to a rail, and becomes
+an overlay/sheet on smaller screens (`⌘J` / `Ctrl+J`). It answers from the
+current in-memory workspace snapshot with route-aware suggestions, deep-link
+actions and a **Panduan** tour per page.
+
+## Data Model (16 tables)
+
+`users`, `shifts`, `shift_units`, `fuel_prices`, `trips`, `attachments`,
+`fuel_issues`, `work_orders`, `field_checks`, `field_check_items`, `audit_log`,
+`daily_kpis`, `barge_shipments`, `port_metrics`, `ai_events`, `ai_eval_runs`.
+
+Schema and demo seed live in `db/migrations/0001_init.sql` and
+`scripts/seed.ts` / `lib/db/seed.ts`. Highlights:
+
+- Diesel price is append-only: `fuel_prices` rows have `effective_from`; trips
+  and fuel issues keep their own `diesel_price_idr` snapshot so historical cost
+  does not change when the Manager updates the benchmark.
+- `field_checks` → `field_check_items` (one row per checklist item with
+  `result`, `note`, optional photo), linking a failed check to one work order.
+- `barge_shipments` status is one-way (`Loading → Sailed → At anchorage →
+  Transshipped`); the API rejects skipped steps.
+- `audit_log` records actor, role, action, entity and JSON metadata for every
+  write; `ai_events` logs every assistant/analyst call.
+
+## AI Governance & Evaluation
+
+- **Deterministic by default:** answers are computed from the validated snapshot
+  (`lib/ops-assistant.ts`); no network/model spend unless explicitly enabled.
+- **Guards:** out-of-domain (weather, recipes, code, crypto, politics), prompt
+  injection, secret/env requests and SQL-style asks return a scope refusal;
+  imperative write requests return a read-only action guard with deep-links to
+  the correct workspace instead of performing the write.
+- **Telemetry:** `/api/ask` and `/api/analyze` require a session and insert an
+  `ai_events` row (`actor`, `route`, `question`, `intent`, `provider`, `model`,
+  `latency_ms`, `tokens`, `cost_usd`, `refusal`). Feedback updates `helpful` and
+  writes an audit row.
+- **Cost control:** external Gemini for the Shift Analyst only runs when
+  `AI_LLM_ENABLED=true` **and** `GEMINI_API_KEY` are both set server-side;
+  token usage and estimated USD cost are logged and failures fall back to the
+  local engine. Neither variable is configured for this demo.
+- **Evaluation:** `lib/ai-eval.ts` defines 28 deterministic cases covering
+  routing, answers, P2H evidence, port/barge answers, governance reference and
+  scope/action refusals. `GET /api/ai/evals` runs them live;
+  `POST /api/ai/evals` (Manager-only `ai:evaluate`) persists a run to
+  `ai_eval_runs`. CLI: `npm run eval:ai`.
+
+## Testing & CI
+
+```bash
+npm run check    # tsc --noEmit + eslint + 36 Vitest tests + 28/28 AI eval
+npm run verify   # check + production build
+```
+
+- 5 test files / 36 tests: RBAC matrix, KPI engine, P2H checklist templates,
+  assistant parsing/answer/guards, AI eval suite invariants.
+- `.github/workflows/ci.yml` runs install → typecheck → lint → tests →
+  `eval:ai` → `next build` on pushes/PRs to `develop` and `main`.
+- Production build is verified with no env files present; API routes are
+  dynamic and do not touch Postgres at build time.
 
 ## Run Locally
+
 ```bash
 npm install
-npm run dev
+cp .env.example .env.local     # fill DATABASE_URL, AUTH_SECRET
+npm run db:migrate             # apply schema
+npm run db:seed                # deterministic demo dataset (idempotent)
+npm run dev                    # http://localhost:3000
 ```
-Open `http://localhost:3000`.
 
-Checks:
-```bash
-npx tsc --noEmit
-npm run lint
-npm run build
-```
+Generate a secret with `openssl rand -base64 48`. `DATABASE_URL_UNPOOLED` is
+used by migration/seed scripts; the app uses pooled `DATABASE_URL`.
+
+## Deploy to Vercel
+
+1. Import `okihita/mineops-ai` in Vercel (framework preset **Next.js**;
+   production branch `main`).
+2. Set server-only env vars for Production/Preview/Development:
+   `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AUTH_SECRET`,
+   `BLOB_READ_WRITE_TOKEN` (optional; DB fallback otherwise). Leave
+   `AI_LLM_ENABLED` / `GEMINI_API_KEY` unset unless you want external LLM spend.
+3. Run `npm run db:migrate && npm run db:seed` against the target Neon branch.
+4. Deploy from `main` (CLI `vercel --prod --yes` or the Git integration).
+
+## Git Flow
+
+- `feature/*` and `docs/*` branches branch off `develop` and merge back with
+  `--no-ff`, then are deleted.
+- Releases: `release/x.y.z` off `develop` → `--no-ff` into `main` + annotated
+  tag `vX.Y.Z` → merged back into `develop`.
+- `develop` and `main` are pushed to the public GitHub repo
+  [`okihita/mineops-ai`](https://github.com/okihita/mineops-ai).
+
+## Honest Limitations & Next Steps
+
+- **Demo login is deliberately passwordless** for portfolio access. Real
+  deployment needs SSO/OIDC, user provisioning and session revocation.
+- **Shared demo database:** reset is Manager-only and rate-limited to 10 s, but
+  wipes the shared dataset for all visitors. A production multi-tenant setup
+  would isolate tenant/site data and snapshot before writes.
+- **Evidence storage:** Vercel Blob URLs are unguessable but not private; the app
+  reads thumbnails through the authenticated attachment endpoint. Production
+  should use private blobs with short-lived signed URLs, malware scanning and
+  retention policy.
+- **AI:** the deterministic engine answers the known operational intents and
+  refuses unknown asks; external LLM phrasing/vision OCR is intentionally gated
+  off. Human review remains mandatory for evidence verification and work orders.
+- **Not yet built:** Docker/self-hosting image, Playwright browser E2E, PDF
+  weighbridge/barge ticket ingestion and predictive maintenance models.
+- All operational data, people, photos and company context are **fictional**;
+  this is a portfolio proof-of-work, not a production system for any company.
