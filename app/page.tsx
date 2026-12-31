@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { DownloadIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +7,7 @@ import PageHeader from "@/components/page-header";
 import AiAnalyst from "@/components/dashboard/ai-analyst";
 import KpiCards from "@/components/dashboard/kpi-cards";
 import OperationsTabs from "@/components/dashboard/operations-tabs";
+import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,55 +17,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  INITIAL_WORK_ORDERS,
-  SHIFTS,
-  computeShiftKPIs,
-  type FleetUnit,
-  type MaintenanceOrder,
-  type ShiftId,
-} from "@/lib/fleet-data";
+import type { MaintenanceOrder, ShiftId } from "@/lib/fleet-data";
 
 export default function Home() {
-  const [shiftId, setShiftId] = useState<ShiftId>("day");
-  const [unitsByShift, setUnitsByShift] = useState<Record<ShiftId, FleetUnit[]>>({
-    day: SHIFTS.day.units,
-    night: SHIFTS.night.units,
-  });
-  const [workOrders, setWorkOrders] =
-    useState<MaintenanceOrder[]>(INITIAL_WORK_ORDERS);
-
-  const shift = SHIFTS[shiftId];
-  const units = unitsByShift[shiftId];
-  const kpis = computeShiftKPIs(units);
-
-  function handleLogTrip(
-    unitId: string,
-    payloadMT: number,
-    fuelLiters: number
-  ) {
-    setUnitsByShift((prev) => ({
-      ...prev,
-      [shiftId]: prev[shiftId].map((unit) =>
-        unit.id === unitId
-          ? {
-              ...unit,
-              trips: unit.trips + 1,
-              payloadMT: unit.payloadMT + payloadMT,
-              fuelLiters: unit.fuelLiters + fuelLiters,
-            }
-          : unit
-      ),
-    }));
-  }
+  const {
+    state,
+    shift,
+    units,
+    kpis,
+    setShiftId,
+    logTrip,
+    setWorkOrderStatus,
+  } = useOps();
+  const shiftId = state.shiftId;
+  const workOrders = state.workOrders;
 
   function handleSetWorkOrderStatus(
     id: string,
     status: MaintenanceOrder["status"]
   ) {
-    setWorkOrders((prev) =>
-      prev.map((wo) => (wo.id === id ? { ...wo, status } : wo))
-    );
+    setWorkOrderStatus(id, status);
     toast.success("Work order updated", { description: `${id} marked ${status}` });
   }
 
@@ -147,7 +118,8 @@ export default function Home() {
               units={units}
               kpis={kpis}
               workOrders={workOrders}
-              onLogTrip={handleLogTrip}
+              dieselPrice={state.dieselPrice}
+              onLogTrip={logTrip}
               onSetWorkOrderStatus={handleSetWorkOrderStatus}
             />
             <AiAnalyst key={shiftId} shiftId={shiftId} units={units} />
