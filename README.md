@@ -16,7 +16,7 @@ Instead of just sending a resume, this project demonstrates end-to-end execution
 ## Screens & Data
 | Route | Purpose |
 |---|---|
-| `/` | Shift Dashboard (KPIs, hauling/fuel/maintenance tabs, AI Shift Analyst) |
+| `/` | Shift Dashboard (KPIs, workspace cards for Fleet/Trips/Fuel/Maintenance, AI Shift Analyst) |
 | `/fleet` | Fleet & Units roster with detail sheet |
 | `/trips` | Hauling Trips ledger |
 | `/fuel` | Fuel & Cost control |
