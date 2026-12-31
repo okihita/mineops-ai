@@ -18,7 +18,7 @@ import {
   type MaintenanceOrder,
   type ShiftId,
 } from "@/lib/fleet-data";
-import type { OpsState } from "@/lib/ops-store";
+import type { OpsState, ShipmentStatus } from "@/lib/ops-store";
 import { Button } from "@/components/ui/button";
 
 export interface NewWorkOrderInput {
@@ -66,6 +66,10 @@ interface OpsContextValue {
   updateFieldCheckStatus: (
     id: string,
     status: "Verified" | "Closed"
+  ) => Promise<void>;
+  updateShipmentStatus: (
+    id: string,
+    status: ShipmentStatus
   ) => Promise<void>;
   setDieselPrice: (price: number) => Promise<void>;
   resetDemo: () => Promise<void>;
@@ -264,6 +268,17 @@ export function OpsProvider({ children }: { children: ReactNode }) {
     [applyMutation]
   );
 
+  const updateShipmentStatus = useCallback(
+    async (id: string, status: ShipmentStatus) => {
+      await applyMutation(`/api/shipments/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+    },
+    [applyMutation]
+  );
+
   const setDieselPrice = useCallback(
     async (price: number) => {
       await applyMutation("/api/ops/settings/diesel-price", {
@@ -333,6 +348,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
     addFuelIssue,
     createFieldCheck,
     updateFieldCheckStatus,
+    updateShipmentStatus,
     setDieselPrice,
     resetDemo,
   };

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import {
   ArrowRightIcon,
+  ClipboardCheckIcon,
   FuelIcon,
   RouteIcon,
+  ShipIcon,
   TruckIcon,
   WrenchIcon,
   type LucideIcon,
@@ -58,8 +60,48 @@ export default function WorkspaceCards() {
       unit.fuelLiters / unit.payloadMT >
         unit.baselineLitersPerMT * FUEL_VARIANCE_THRESHOLD
   ).length;
+  const openChecks = state.fieldChecks.filter(
+    (check) => check.status === "Open"
+  ).length;
+  const failedCheckItems = state.fieldChecks.reduce(
+    (acc, check) => acc + check.failedCount,
+    0
+  );
+  const activeShipments = state.shipments.filter(
+    (shipment) => shipment.status !== "Transshipped"
+  ).length;
+  const loadingShipments = state.shipments.filter(
+    (shipment) => shipment.status === "Loading"
+  ).length;
+  const demurrageExposure = state.shipments
+    .filter((shipment) => shipment.status !== "Transshipped")
+    .reduce((acc, shipment) => acc + shipment.demurrageUSD, 0);
 
   const cards: WorkspaceCard[] = [
+    {
+      title: "Field Checks (P2H)",
+      cta: "Open field checks",
+      href: "/field-checks",
+      description:
+        "Pre-start inspections with required photo evidence and auto work orders.",
+      icon: ClipboardCheckIcon,
+      badge:
+        openChecks > 0
+          ? {
+              label: `${openChecks} open`,
+              className:
+                "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+            }
+          : {
+              label: "All verified",
+              className:
+                "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+            },
+      stats: [
+        { label: "Checked", value: `${state.fieldChecks.length}` },
+        { label: "Failed items", value: `${failedCheckItems}` },
+      ],
+    },
     {
       title: "Fleet & Units",
       cta: "Open fleet",
@@ -93,6 +135,38 @@ export default function WorkspaceCards() {
           value: `${kpis.totalCoalMT.toLocaleString()} MT`,
         },
         { label: "Avg payload", value: `${avgPayload.toFixed(1)} MT` },
+      ],
+    },
+    {
+      title: "Port & Barge Dispatch",
+      cta: "Open port & barge",
+      href: "/port",
+      description:
+        "ROM stockpile, barge queue, laycan windows, quality and demurrage.",
+      icon: ShipIcon,
+      badge: {
+        label:
+          loadingShipments > 0
+            ? `${loadingShipments} loading`
+            : activeShipments > 0
+              ? `${activeShipments} active`
+              : "All dispatched",
+        className:
+          loadingShipments > 0
+            ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+            : "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+      },
+      stats: [
+        {
+          label: "Stockpile",
+          value: state.portMetrics
+            ? `${state.portMetrics.stockpileMT.toLocaleString()} MT`
+            : "—",
+        },
+        {
+          label: "Demurrage",
+          value: `$${demurrageExposure.toLocaleString("en-US")}`,
+        },
       ],
     },
     {

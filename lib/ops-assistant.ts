@@ -35,11 +35,40 @@ export interface SnapshotFieldCheck {
   }>;
 }
 
+export interface SnapshotShipment {
+  bargeName: string;
+  tugName: string;
+  status: "Loading" | "Sailed" | "At anchorage" | "Transshipped";
+  coalMT: number;
+  qualityGAR: number;
+  moisturePct: number;
+  ashPct: number;
+  sulphurPct: number;
+  laycanStart: string;
+  laycanEnd: string;
+  demurrageUSD: number;
+  remarks: string;
+}
+
+export interface SnapshotPortMetrics {
+  stockpileMT: number;
+  crushedMTToday: number;
+  weighedMTToday: number;
+  bargeLoadedMTToday: number;
+  qualityGAR: number;
+  moisturePct: number;
+  ashPct: number;
+  sulphurPct: number;
+  draftSurveyVariancePct: number;
+}
+
 export interface OpsSnapshot {
   shiftId: ShiftId;
   units: FleetUnit[];
   workOrders: MaintenanceOrder[];
   fieldChecks?: SnapshotFieldCheck[];
+  shipments?: SnapshotShipment[];
+  portMetrics?: SnapshotPortMetrics | null;
   tripsCount: number;
   totalTrips: number;
   dieselPrice: number;
@@ -63,6 +92,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/field-checks": "Field Checks",
   "/fleet": "Fleet & Units",
   "/trips": "Hauling Trips",
+  "/port": "Port & Barge",
   "/fuel": "Fuel & Cost",
   "/maintenance": "Equipment Maintenance",
   "/ops-workflow": "Ops Workflow",
@@ -98,6 +128,12 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
         "How many trips are recorded this shift?",
         "Summarize hauling trips",
         "Which trucks are burning excess fuel?",
+      ];
+    case "/port":
+      return [
+        "Which barges are loading?",
+        "What is the demurrage exposure?",
+        "Summarize port and barge status",
       ];
     case "/fuel":
       return [
@@ -285,7 +321,62 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
     };
   }
 
-  // 2. Field checks (P2H) evidence
+  // 2. Port & barge dispatch
+  if (
+    /\b(barge|barges|shipment|shipments|demurrage|laycan|stockpile|port|jetty|transshipment|transshipped|draft survey|product quality|gar)\b/i.test(
+      q
+    )
+  ) {
+    const shipments = snapshot.shipments ?? [];
+    const metrics = snapshot.portMetrics ?? null;
+    const active = shipments.filter((s) => s.status !== "Transshipped");
+    const loading = shipments.filter((s) => s.status === "Loading").length;
+    const atAnchorage = shipments.filter(
+      (s) => s.status === "At anchorage"
+    ).length;
+    const transshipped = shipments.filter(
+      (s) => s.status === "Transshipped"
+    ).length;
+    const demurrage = active.reduce((acc, s) => acc + s.demurrageUSD, 0);
+    if (shipments.length === 0 && !metrics) {
+      return {
+        intent: "port",
+        answer:
+          "No port and barge records are available in this workspace snapshot yet.\n\nThe Port & Barge workspace tracks ROM stockpile, crushing, weighbridge, product quality, barge laycan windows and demurrage exposure across the Loading → Sailed → At anchorage → Transshipped workflow.",
+        scopeLabel: "Reference · Port & Barge",
+        actions: [{ label: "Open Port & Barge", href: "/port" }],
+      };
+    }
+    const metricsLine = metrics
+      ? `• Stockpile ${metrics.stockpileMT.toLocaleString()} MT · crushed today ${metrics.crushedMTToday.toLocaleString()} MT · weighed ${metrics.weighedMTToday.toLocaleString()} MT · barge-loaded ${metrics.bargeLoadedMTToday.toLocaleString()} MT\n` +
+        `• Quality ${metrics.qualityGAR} GAR · TM ${metrics.moisturePct}% · ash ${metrics.ashPct}% · sulphur ${metrics.sulphurPct}% · draft survey variance ${metrics.draftSurveyVariancePct}%\n`
+      : "";
+    const queue = active
+      .map(
+        (s) =>
+          `• ${s.bargeName} (tug ${s.tugName}) — ${s.status} · ${s.coalMT.toLocaleString()} MT · ${s.qualityGAR} GAR / TM ${s.moisturePct}% / ash ${s.ashPct}% / TS ${s.sulphurPct}% · laycan ${s.laycanStart} → ${s.laycanEnd} · demurrage $${s.demurrageUSD.toLocaleString("en-US")}`
+      )
+      .join("\n");
+    const risk =
+      metrics && metrics.draftSurveyVariancePct > 0.5
+        ? `\n\nRisk: draft survey variance ${metrics.draftSurveyVariancePct}% is above the 0.5% tolerance — re-check hatch survey and weighbridge tickets before the next sailing.`
+        : "";
+    return {
+      intent: "port",
+      answer:
+        `Port & barge dispatch · jetty:\n\n${metricsLine}` +
+        `• Barge queue: ${active.length} active (${loading} loading, ${atAnchorage} at anchorage) · ${transshipped} transshipped · demurrage exposure $${demurrage.toLocaleString("en-US")}\n\n` +
+        `${active.length > 0 ? `Active barges:\n${queue}\n\n` : "No active barges in the queue.\n\n"}` +
+        `Workflow is one-way: Loading → Sailed → At anchorage → Transshipped; only Ops Planner or Manager can advance status.${risk}`,
+      scopeLabel: `Port & Barge · ${active.length} active shipments`,
+      actions: [
+        { label: "Open Port & Barge", href: "/port" },
+        { label: "Open Ops Workflow", href: "/ops-workflow" },
+      ],
+    };
+  }
+
+  // 3. Field checks (P2H) evidence
   if (has("field check", "field checks", "p2h", "pre-start", "pre start", "photo evidence")) {
     const checks = snapshot.fieldChecks ?? [];
     const open = checks.filter((check) => check.status === "Open").length;
@@ -336,7 +427,7 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
     };
   }
 
-  // 3. Work order queue
+  // 4. Work order queue
   if (has("work order", "work orders")) {
     const open = workOrders.filter((order) => order.status === "Open");
     const inProgress = workOrders.filter(
@@ -778,6 +869,7 @@ const INTENT_LABELS: Record<string, string> = {
   summary: "Shift summary",
   work_orders: "Work orders",
   field_checks: "Field checks",
+  port: "Port & barge",
   trips: "Hauling trips",
   fleet: "Fleet status",
   cost: "Fuel cost",
@@ -857,6 +949,42 @@ function isSnapshotFieldCheck(value: unknown): value is SnapshotFieldCheck {
   );
 }
 
+function isSnapshotShipment(value: unknown): value is SnapshotShipment {
+  if (!value || typeof value !== "object") return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.bargeName === "string" &&
+    typeof s.tugName === "string" &&
+    typeof s.status === "string" &&
+    ["Loading", "Sailed", "At anchorage", "Transshipped"].includes(s.status) &&
+    typeof s.coalMT === "number" &&
+    typeof s.qualityGAR === "number" &&
+    typeof s.moisturePct === "number" &&
+    typeof s.ashPct === "number" &&
+    typeof s.sulphurPct === "number" &&
+    typeof s.laycanStart === "string" &&
+    typeof s.laycanEnd === "string" &&
+    typeof s.demurrageUSD === "number" &&
+    typeof s.remarks === "string"
+  );
+}
+
+function isSnapshotPortMetrics(value: unknown): value is SnapshotPortMetrics {
+  if (!value || typeof value !== "object") return false;
+  const m = value as Record<string, unknown>;
+  return (
+    typeof m.stockpileMT === "number" &&
+    typeof m.crushedMTToday === "number" &&
+    typeof m.weighedMTToday === "number" &&
+    typeof m.bargeLoadedMTToday === "number" &&
+    typeof m.qualityGAR === "number" &&
+    typeof m.moisturePct === "number" &&
+    typeof m.ashPct === "number" &&
+    typeof m.sulphurPct === "number" &&
+    typeof m.draftSurveyVariancePct === "number"
+  );
+}
+
 /**
  * Parses and cleans the ask request. Untrusted snapshot data is validated and
  * capped; missing data falls back to the seeded shift dataset.
@@ -898,6 +1026,22 @@ export function parseAskRequest(raw: unknown): AnswerInput {
   const fieldChecks = Array.isArray(rawSnapshot.fieldChecks)
     ? rawSnapshot.fieldChecks.filter(isSnapshotFieldCheck).slice(0, 40)
     : [];
+  const shipments = Array.isArray(rawSnapshot.shipments)
+    ? rawSnapshot.shipments.filter(isSnapshotShipment).slice(0, 20)
+    : [];
+  const portMetrics = isSnapshotPortMetrics(rawSnapshot.portMetrics)
+    ? {
+        stockpileMT: rawSnapshot.portMetrics.stockpileMT,
+        crushedMTToday: rawSnapshot.portMetrics.crushedMTToday,
+        weighedMTToday: rawSnapshot.portMetrics.weighedMTToday,
+        bargeLoadedMTToday: rawSnapshot.portMetrics.bargeLoadedMTToday,
+        qualityGAR: rawSnapshot.portMetrics.qualityGAR,
+        moisturePct: rawSnapshot.portMetrics.moisturePct,
+        ashPct: rawSnapshot.portMetrics.ashPct,
+        sulphurPct: rawSnapshot.portMetrics.sulphurPct,
+        draftSurveyVariancePct: rawSnapshot.portMetrics.draftSurveyVariancePct,
+      }
+    : null;
 
   const tripsCount =
     typeof rawSnapshot.tripsCount === "number" &&
@@ -927,6 +1071,8 @@ export function parseAskRequest(raw: unknown): AnswerInput {
           ? workOrders
           : INITIAL_WORK_ORDERS.map((order) => ({ ...order })),
       fieldChecks,
+      shipments,
+      portMetrics,
       tripsCount,
       totalTrips,
       dieselPrice,

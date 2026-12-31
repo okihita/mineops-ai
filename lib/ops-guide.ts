@@ -99,6 +99,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/port": {
+    title: "Port & Barge tour",
+    steps: [
+      {
+        id: "stockpile",
+        label: "Read the jetty control-room snapshot",
+        detail:
+          "Stockpile MT, crushed/weighed/barge-loaded today, product quality and draft survey variance live at the top.",
+      },
+      {
+        id: "demurrage",
+        label: "Check demurrage exposure",
+        detail:
+          "Active barges accrue USD demurrage; the summary exposes the total and flags a draft survey variance above 0.5%.",
+      },
+      {
+        id: "advance",
+        label: "Advance a barge one workflow step",
+        detail:
+          "Loading → Sailed → At anchorage → Transshipped. The server rejects skipping steps; Planner or Manager only.",
+      },
+      {
+        id: "audit",
+        label: "Every status change is audit-logged",
+        detail:
+          "Shipment status updates write a before/after audit row with the signed-in user and timestamp.",
+      },
+    ],
+  },
   "/fuel": {
     title: "Fuel & Cost tour",
     steps: [
