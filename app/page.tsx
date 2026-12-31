@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import PageHeader from "@/components/page-header";
 import AiAnalyst from "@/components/dashboard/ai-analyst";
 import KpiCards from "@/components/dashboard/kpi-cards";
-import OperationsTabs from "@/components/dashboard/operations-tabs";
+import LogTripDialog from "@/components/dashboard/log-trip-dialog";
+import WorkspaceCards from "@/components/dashboard/workspace-cards";
 import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,28 +18,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { MaintenanceOrder, ShiftId } from "@/lib/fleet-data";
+import type { ShiftId } from "@/lib/fleet-data";
 
 export default function Home() {
-  const {
-    state,
-    shift,
-    units,
-    kpis,
-    setShiftId,
-    logTrip,
-    setWorkOrderStatus,
-  } = useOps();
+  const { state, shift, units, kpis, setShiftId, logTrip } = useOps();
   const shiftId = state.shiftId;
-  const workOrders = state.workOrders;
-
-  function handleSetWorkOrderStatus(
-    id: string,
-    status: MaintenanceOrder["status"]
-  ) {
-    setWorkOrderStatus(id, status);
-    toast.success("Work order updated", { description: `${id} marked ${status}` });
-  }
 
   function handleExportCSV() {
     const header =
@@ -105,23 +89,23 @@ export default function Home() {
                 shift
               </p>
             </div>
-            <Button variant="outline" onClick={handleExportCSV}>
-              <DownloadIcon />
-              Export CSV
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <LogTripDialog
+                key={shiftId}
+                units={units}
+                onLogTrip={logTrip}
+              />
+              <Button variant="outline" size="sm" onClick={handleExportCSV}>
+                <DownloadIcon />
+                Export CSV
+              </Button>
+            </div>
           </div>
 
           <KpiCards kpis={kpis} targetMT={shift.targetMT} units={units} />
 
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <OperationsTabs
-              units={units}
-              kpis={kpis}
-              workOrders={workOrders}
-              dieselPrice={state.dieselPrice}
-              onLogTrip={logTrip}
-              onSetWorkOrderStatus={handleSetWorkOrderStatus}
-            />
+          <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_380px]">
+            <WorkspaceCards />
             <AiAnalyst key={shiftId} shiftId={shiftId} units={units} />
           </div>
 
