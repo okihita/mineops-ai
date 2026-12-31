@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark";
 
@@ -28,6 +28,19 @@ function subscribe(callback: () => void) {
 
 export default function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, getTheme, () => "light" as Theme);
+
+  // React Strict Mode resets <html> attributes on its dev remount; re-apply the stored
+  // theme before paint so the inline init script's class survives development.
+  useLayoutEffect(() => {
+    try {
+      document.documentElement.classList.toggle(
+        "dark",
+        window.localStorage.getItem(STORAGE_KEY) === "dark"
+      );
+    } catch {
+      // Storage unavailable; the inline init script already applied the DOM state.
+    }
+  }, []);
 
   function toggleTheme() {
     const next: Theme = theme === "dark" ? "light" : "dark";
