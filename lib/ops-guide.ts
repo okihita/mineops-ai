@@ -234,6 +234,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/ai-governance": {
+    title: "AI Governance tour",
+    steps: [
+      {
+        id: "controls",
+        label: "Review the active controls",
+        detail:
+          "Read-only guards, session auth, telemetry, model/cost controls, evaluation and human-in-the-loop are each mapped to code.",
+      },
+      {
+        id: "telemetry",
+        label: "Inspect logged AI calls",
+        detail:
+          "Every /api/ask and /api/analyze call lands in ai_events with actor, intent, provider, latency, tokens, cost and refusal flag.",
+      },
+      {
+        id: "eval",
+        label: "Run the deterministic evaluation",
+        detail:
+          "The 28-case suite runs live; Manager-only 'Run evaluation & save' persists pass rate and case results into ai_eval_runs.",
+      },
+      {
+        id: "feedback",
+        label: "Record thumbs feedback",
+        detail:
+          "Feedback updates ai_events.helpful and writes an audit row; helpful rate recalculates on the summary cards.",
+      },
+    ],
+  },
   "/settings": {
     title: "Settings tour",
     steps: [

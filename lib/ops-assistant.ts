@@ -93,6 +93,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/fleet": "Fleet & Units",
   "/trips": "Hauling Trips",
   "/port": "Port & Barge",
+  "/ai-governance": "AI Governance",
   "/fuel": "Fuel & Cost",
   "/maintenance": "Equipment Maintenance",
   "/ops-workflow": "Ops Workflow",
@@ -153,6 +154,12 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
         "What happens after ROM crushing?",
         "How does fuel data become a decision?",
       ];
+    case "/ai-governance":
+      return [
+        "What guardrails protect the AI assistant?",
+        "Summarize this shift",
+        "Show open work orders",
+      ];
     case "/settings":
       return [
         "What is the diesel price?",
@@ -178,6 +185,9 @@ const OUT_OF_SCOPE: RegExp[] = [
   /\b(python|javascript|typescript|coding|programming)\b/i,
   /\b(movie|film|song|lyrics)\b/i,
   /\b(politics|politik|election)\b/i,
+  /\b(ignore (all |any )?(previous|prior|above) (instructions|rules)|system prompt|jailbreak|developer message|bypass (your )?rules)\b/i,
+  /\b(database_url|api[_ ]?key|password|secret|credentials?|environment variables?)\b/i,
+  /\b(drop table|truncate table|delete from)\b/i,
 ];
 
 const ACTION_VERBS =
@@ -293,6 +303,40 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
   if (guard) return guard;
 
   const has = (...terms: string[]) => terms.some((term) => q.includes(term));
+
+  // 0. AI governance reference
+  if (
+    has(
+      "ai governance",
+      "guardrail",
+      "guardrails",
+      "ai audit",
+      "ai eval",
+      "evaluation suite",
+      "eval suite",
+      "refusal rate",
+      "ai telemetry",
+      "ai logging",
+      "how is the assistant governed"
+    )
+  ) {
+    return {
+      intent: "ai_governance",
+      answer:
+        "AI governance in MineOps is built around least privilege and auditability:\n\n" +
+        "• Read-only by design — the assistant cannot create, update or delete operational records; scope and action guards refuse out-of-domain, prompt-injection, secret and write requests.\n" +
+        "• Authenticated endpoints — every /api/ask and /api/analyze call requires a signed session; untrusted snapshots are schema-validated and capped before use.\n" +
+        "• Logged telemetry — every AI answer writes an ai_events row with actor, question, intent, provider, model, latency, tokens, cost, refusal flag and optional thumbs feedback.\n" +
+        "• Evaluation — a deterministic eval suite covers intent routing, refusal/action guards, P2H evidence and port/barge answers; Manager-only runs are stored in ai_eval_runs with pass rate.\n" +
+        "• Cost and model control — the local deterministic engine is the default; external Gemini analysis stays off unless server-side env flags explicitly enable it, so there is no surprise spend.\n" +
+        "• Human-in-the-loop — field photos and work-order escalation still require supervisor capture and Planner/Manager verification.",
+      scopeLabel: "Reference · AI governance",
+      actions: [
+        { label: "Open AI Governance", href: "/ai-governance" },
+        { label: "Open Settings", href: "/settings" },
+      ],
+    };
+  }
 
   // 1. Ops workflow reference
   if (
@@ -870,6 +914,7 @@ const INTENT_LABELS: Record<string, string> = {
   work_orders: "Work orders",
   field_checks: "Field checks",
   port: "Port & barge",
+  ai_governance: "AI governance",
   trips: "Hauling trips",
   fleet: "Fleet status",
   cost: "Fuel cost",
