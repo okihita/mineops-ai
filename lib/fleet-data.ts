@@ -29,6 +29,9 @@ export interface MaintenanceOrder {
 
 export const DIESEL_PRICE_IDR = 14500;
 
+/** Per-unit fuel burn (L/MT) above this multiple of baseline is flagged. */
+export const FUEL_VARIANCE_THRESHOLD = 1.15;
+
 export const SHIFTS: Record<
   ShiftId,
   {
@@ -333,7 +336,7 @@ export function computeShiftKPIs(units: FleetUnit[]) {
     (u) =>
       u.status !== "Hauling" ||
       (u.payloadMT > 0 &&
-        u.fuelLiters / u.payloadMT > u.baselineLitersPerMT * 1.15)
+        u.fuelLiters / u.payloadMT > u.baselineLitersPerMT * FUEL_VARIANCE_THRESHOLD)
   ).length;
   const fuelCostIDR = totalFuelL * DIESEL_PRICE_IDR;
 
