@@ -98,9 +98,10 @@ export async function buildOpsState(): Promise<OpsState> {
       source: "seed" | "manual";
       occurred_at: Date;
       receipt_url: string | null;
+      receipt_attachment_id: string | null;
     }>(
       `SELECT issue_code, shift_id, unit_id, litres, diesel_price_idr, note, source,
-              occurred_at, receipt_url
+              occurred_at, receipt_url, receipt_attachment_id
          FROM fuel_issues
         ORDER BY occurred_at DESC, id DESC`
     ),
@@ -140,8 +141,9 @@ export async function buildOpsState(): Promise<OpsState> {
       result: FieldCheckItem["result"];
       note: string;
       photo_url: string | null;
+      photo_attachment_id: string | null;
     }>(
-      `SELECT id, check_id, item_key, label, result, note, photo_url
+      `SELECT id, check_id, item_key, label, result, note, photo_url, photo_attachment_id
          FROM field_check_items
         ORDER BY check_id, sort_order`
     ),
@@ -270,7 +272,9 @@ export async function buildOpsState(): Promise<OpsState> {
     source: row.source,
     dieselPrice: row.diesel_price_idr,
     occurredAt: toIso(row.occurred_at),
-    receiptUrl: row.receipt_url,
+    receiptUrl: row.receipt_attachment_id
+      ? `/api/attachments/${row.receipt_attachment_id}/content`
+      : row.receipt_url,
   }));
 
   const itemsByCheck = new Map<string, FieldCheckItem[]>();
@@ -282,7 +286,9 @@ export async function buildOpsState(): Promise<OpsState> {
       label: row.label,
       result: row.result,
       note: row.note,
-      photoUrl: row.photo_url,
+      photoUrl: row.photo_attachment_id
+        ? `/api/attachments/${row.photo_attachment_id}/content`
+        : row.photo_url,
     });
     itemsByCheck.set(row.check_id, list);
   });

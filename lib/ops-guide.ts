@@ -151,6 +151,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/field-checks": {
+    title: "Field Checks (P2H) tour",
+    steps: [
+      {
+        id: "create",
+        label: "Start a new field check",
+        detail:
+          "Pick a unit on the active shift; the checklist template adapts to Dump Truck, Excavator or Dozer.",
+      },
+      {
+        id: "fail",
+        label: "Record a failed item with photo evidence",
+        detail:
+          "Switch an item to Fail, add a note and take a photo. The browser compresses the image before upload.",
+      },
+      {
+        id: "workorder",
+        label: "Raise a work order from the check",
+        detail:
+          "Keep the checkbox ticked to create a Workshop Queue work order automatically; safety-critical failures get High priority.",
+      },
+      {
+        id: "verify",
+        label: "Verify and close the check",
+        detail:
+          "Planner or Manager verifies the failed item, then closes it once the defect is rectified.",
+      },
+    ],
+  },
   "/ops-workflow": {
     title: "Ops Workflow tour",
     steps: [

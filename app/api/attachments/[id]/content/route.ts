@@ -34,7 +34,10 @@ export async function GET(
     });
   }
   if (row.url) {
-    return NextResponse.redirect(row.url);
+    const target = row.url.startsWith("/")
+      ? new URL(row.url, request.nextUrl.origin)
+      : row.url;
+    return NextResponse.redirect(target);
   }
   return NextResponse.json({ error: "Not found" }, { status: 404 });
 }

@@ -35,6 +35,18 @@ export interface NewFuelIssueInput {
   receiptFile?: File | null;
 }
 
+export interface NewFieldCheckInput {
+  unitId: string;
+  notes: string;
+  createWorkOrder: boolean;
+  items: Array<{
+    itemKey: string;
+    result: "pass" | "fail" | "na";
+    note: string;
+    photoFile?: File | null;
+  }>;
+}
+
 interface OpsContextValue {
   state: OpsState;
   hydrated: boolean;
@@ -50,6 +62,11 @@ interface OpsContextValue {
   ) => Promise<void>;
   createWorkOrder: (input: NewWorkOrderInput) => Promise<void>;
   addFuelIssue: (input: NewFuelIssueInput) => Promise<void>;
+  createFieldCheck: (input: NewFieldCheckInput) => Promise<void>;
+  updateFieldCheckStatus: (
+    id: string,
+    status: "Verified" | "Closed"
+  ) => Promise<void>;
   setDieselPrice: (price: number) => Promise<void>;
   resetDemo: () => Promise<void>;
 }
@@ -209,6 +226,44 @@ export function OpsProvider({ children }: { children: ReactNode }) {
     [activeShift, applyMutation]
   );
 
+  const createFieldCheck = useCallback(
+    async (input: NewFieldCheckInput) => {
+      const form = new FormData();
+      form.set("shiftId", activeShift);
+      form.set("unitId", input.unitId);
+      form.set("notes", input.notes);
+      form.set("createWorkOrder", String(input.createWorkOrder));
+      form.set(
+        "items",
+        JSON.stringify(
+          input.items.map((item) => ({
+            itemKey: item.itemKey,
+            result: item.result,
+            note: item.note,
+          }))
+        )
+      );
+      input.items.forEach((item) => {
+        if (item.result === "fail" && item.photoFile) {
+          form.set(`photo_${item.itemKey}`, item.photoFile);
+        }
+      });
+      await applyMutation("/api/field-checks", { method: "POST", body: form });
+    },
+    [activeShift, applyMutation]
+  );
+
+  const updateFieldCheckStatus = useCallback(
+    async (id: string, status: "Verified" | "Closed") => {
+      await applyMutation(`/api/field-checks/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+    },
+    [applyMutation]
+  );
+
   const setDieselPrice = useCallback(
     async (price: number) => {
       await applyMutation("/api/ops/settings/diesel-price", {
@@ -276,6 +331,8 @@ export function OpsProvider({ children }: { children: ReactNode }) {
     setWorkOrderStatus,
     createWorkOrder,
     addFuelIssue,
+    createFieldCheck,
+    updateFieldCheckStatus,
     setDieselPrice,
     resetDemo,
   };
