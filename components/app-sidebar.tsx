@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   FuelIcon,
   LayoutDashboard,
+  MessageSquareTextIcon,
   Pickaxe,
   RouteIcon,
   SettingsIcon,
@@ -14,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import pkg from "@/package.json";
+import { useAssistant } from "@/components/assistant/assistant-provider";
 import { useOps } from "@/components/ops-provider";
 import {
   Sidebar,
@@ -60,6 +62,7 @@ export default function AppSidebar() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { state } = useOps();
+  const { open: assistantOpen, openPanel } = useAssistant();
   const openWorkOrders = state.workOrders.filter(
     (order) => order.status !== "Resolved"
   ).length;
@@ -68,6 +71,10 @@ export default function AppSidebar() {
     href === "/" ? pathname === "/" : pathname.startsWith(href);
   const closeMobileNav = () => {
     if (isMobile) setOpenMobile(false);
+  };
+  const handleOpenAssistant = () => {
+    if (isMobile) setOpenMobile(false);
+    openPanel();
   };
 
   const renderItems = (items: NavItem[]) =>
@@ -122,7 +129,24 @@ export default function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>Operations</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>{renderItems(MAIN_NAV)}</SidebarMenu>
+            <SidebarMenu>
+              {renderItems(MAIN_NAV)}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  type="button"
+                  isActive={assistantOpen}
+                  onClick={handleOpenAssistant}
+                  tooltip="Tanya Ops (⌘J)"
+                  className="data-[active=true]:bg-amber-500/15 data-[active=true]:font-medium data-[active=true]:text-foreground dark:data-[active=true]:bg-amber-400/15"
+                >
+                  <MessageSquareTextIcon />
+                  <span>Tanya Ops</span>
+                </SidebarMenuButton>
+                <SidebarMenuBadge className="font-mono text-[10px]">
+                  ⌘J
+                </SidebarMenuBadge>
+              </SidebarMenuItem>
+            </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
 
