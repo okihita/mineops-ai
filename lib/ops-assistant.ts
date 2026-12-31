@@ -19,10 +19,27 @@ export interface AskContext {
   route_label?: string;
 }
 
+export interface SnapshotFieldCheck {
+  code: string;
+  unitId: string;
+  checkType: string;
+  inspectorName: string;
+  status: "Open" | "Verified" | "Closed";
+  failedCount: number;
+  checkedAt: string;
+  workOrderId: string | null;
+  failedItems: Array<{
+    label: string;
+    note: string;
+    photoUrl: string | null;
+  }>;
+}
+
 export interface OpsSnapshot {
   shiftId: ShiftId;
   units: FleetUnit[];
   workOrders: MaintenanceOrder[];
+  fieldChecks?: SnapshotFieldCheck[];
   tripsCount: number;
   totalTrips: number;
   dieselPrice: number;
@@ -43,6 +60,7 @@ export interface OpsAnswer {
 
 const ROUTE_LABELS: Record<string, string> = {
   "/": "Shift Dashboard",
+  "/field-checks": "Field Checks",
   "/fleet": "Fleet & Units",
   "/trips": "Hauling Trips",
   "/fuel": "Fuel & Cost",
@@ -62,6 +80,12 @@ export function routeLabelForPath(pathname: string | undefined): string {
 
 export function suggestionsForRoute(pathname: string | undefined): string[] {
   switch (normalizePath(pathname)) {
+    case "/field-checks":
+      return [
+        "Which field checks are open?",
+        "What failed on the latest P2H?",
+        "Summarize photo evidence status",
+      ];
     case "/fleet":
       return [
         "Which units are idle?",
@@ -261,7 +285,58 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
     };
   }
 
-  // 2. Work order queue
+  // 2. Field checks (P2H) evidence
+  if (has("field check", "field checks", "p2h", "pre-start", "pre start", "photo evidence")) {
+    const checks = snapshot.fieldChecks ?? [];
+    const open = checks.filter((check) => check.status === "Open").length;
+    const verified = checks.filter((check) => check.status === "Verified").length;
+    const closed = checks.filter((check) => check.status === "Closed").length;
+    const failed = checks.reduce((acc, check) => acc + check.failedCount, 0);
+    const latest = checks[0];
+    if (checks.length === 0) {
+      return {
+        intent: "field_checks",
+        answer:
+          "No field checks are recorded in this workspace yet.\n\nField supervisors capture P2H pre-start inspections from mobile; every failed item needs a note and photo evidence, and can raise a Workshop Queue work order automatically.",
+        scopeLabel: "Field checks · P2H evidence",
+        actions: [{ label: "Open Field Checks", href: "/field-checks" }],
+      };
+    }
+    const recent = checks
+      .slice(0, 5)
+      .map(
+        (check) =>
+          `• ${check.code} — ${check.unitId} (${check.checkType}) · ${check.status}${
+            check.failedCount > 0 ? ` · ${check.failedCount} failed` : " · all pass"
+          } · ${check.inspectorName}`
+      )
+      .join("\n");
+    const latestDetail = latest
+      ? latest.failedCount > 0
+        ? `Latest ${latest.code} on ${latest.unitId}: ${latest.failedItems
+            .map(
+              (item) =>
+                `${item.label} — ${item.note || "no note"}${
+                  item.photoUrl ? " (photo attached)" : " (no photo)"
+                }`
+            )
+            .join("; ")}${latest.workOrderId ? ` · raised ${latest.workOrderId}` : ""}.`
+        : `Latest ${latest.code} on ${latest.unitId} passed all checklist items.`
+      : "";
+    return {
+      intent: "field_checks",
+      answer:
+        `Field checks (P2H) · ${shift.label}: ${checks.length} recorded · ${open} open · ${verified} verified · ${closed} closed · ${failed} failed item${failed === 1 ? "" : "s"}.\n\n` +
+        `${latestDetail}\n\nRecent checks:\n${recent}\n\nEach failed item carries a supervisor note plus photo evidence; Planner or Manager verifies and closes the check.`,
+      scopeLabel: `Field checks · ${checks.length} P2H records`,
+      actions: [
+        { label: "Open Field Checks", href: "/field-checks" },
+        { label: "Open Equipment Maintenance", href: "/maintenance" },
+      ],
+    };
+  }
+
+  // 3. Work order queue
   if (has("work order", "work orders")) {
     const open = workOrders.filter((order) => order.status === "Open");
     const inProgress = workOrders.filter(
@@ -702,6 +777,7 @@ const INTENT_LABELS: Record<string, string> = {
   route_flow: "Route flow",
   summary: "Shift summary",
   work_orders: "Work orders",
+  field_checks: "Field checks",
   trips: "Hauling trips",
   fleet: "Fleet status",
   cost: "Fuel cost",
@@ -755,6 +831,32 @@ function isWorkOrder(value: unknown): value is MaintenanceOrder {
   );
 }
 
+function isSnapshotFieldCheck(value: unknown): value is SnapshotFieldCheck {
+  if (!value || typeof value !== "object") return false;
+  const check = value as Record<string, unknown>;
+  return (
+    typeof check.code === "string" &&
+    typeof check.unitId === "string" &&
+    typeof check.checkType === "string" &&
+    typeof check.inspectorName === "string" &&
+    typeof check.status === "string" &&
+    ["Open", "Verified", "Closed"].includes(check.status) &&
+    typeof check.failedCount === "number" &&
+    typeof check.checkedAt === "string" &&
+    (check.workOrderId === null || typeof check.workOrderId === "string") &&
+    Array.isArray(check.failedItems) &&
+    check.failedItems.every((item) => {
+      if (!item || typeof item !== "object") return false;
+      const entry = item as Record<string, unknown>;
+      return (
+        typeof entry.label === "string" &&
+        typeof entry.note === "string" &&
+        (entry.photoUrl === null || typeof entry.photoUrl === "string")
+      );
+    })
+  );
+}
+
 /**
  * Parses and cleans the ask request. Untrusted snapshot data is validated and
  * capped; missing data falls back to the seeded shift dataset.
@@ -793,6 +895,9 @@ export function parseAskRequest(raw: unknown): AnswerInput {
   const workOrders = Array.isArray(rawSnapshot.workOrders)
     ? rawSnapshot.workOrders.filter(isWorkOrder).slice(0, 60)
     : [];
+  const fieldChecks = Array.isArray(rawSnapshot.fieldChecks)
+    ? rawSnapshot.fieldChecks.filter(isSnapshotFieldCheck).slice(0, 40)
+    : [];
 
   const tripsCount =
     typeof rawSnapshot.tripsCount === "number" &&
@@ -821,6 +926,7 @@ export function parseAskRequest(raw: unknown): AnswerInput {
         workOrders.length > 0
           ? workOrders
           : INITIAL_WORK_ORDERS.map((order) => ({ ...order })),
+      fieldChecks,
       tripsCount,
       totalTrips,
       dieselPrice,

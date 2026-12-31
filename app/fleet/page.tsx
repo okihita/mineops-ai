@@ -103,6 +103,11 @@ export default function FleetPage() {
   const selectedOrders = selectedUnit
     ? state.workOrders.filter((order) => order.unitId === selectedUnit.id)
     : [];
+  const selectedChecks = selectedUnit
+    ? state.fieldChecks
+        .filter((check) => check.unitId === selectedUnit.id)
+        .slice(0, 3)
+    : [];
 
   function exportCsv() {
     const header =
@@ -540,6 +545,91 @@ export default function FleetPage() {
                         </span>
                       </div>
                     ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2 px-4">
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Field checks (P2H)
+                </p>
+                {selectedChecks.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No field checks recorded for this unit yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {selectedChecks.map((check) => {
+                      const failedItems = check.items.filter(
+                        (item) => item.result === "fail"
+                      );
+                      return (
+                        <div
+                          key={check.id}
+                          className="rounded-lg border p-3 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-semibold">
+                              {check.code}
+                            </span>
+                            <Badge variant="outline">{check.status}</Badge>
+                            {check.failedCount > 0 ? (
+                              <Badge
+                                variant="outline"
+                                className="border-red-500/25 bg-red-500/10 text-[10px] text-red-700 dark:text-red-300"
+                              >
+                                {check.failedCount} failed
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-muted-foreground">
+                            {check.checkType} · {check.inspectorName}
+                          </p>
+                          {failedItems.length > 0 ? (
+                            <div className="mt-2 space-y-1.5">
+                              {failedItems.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="flex items-start gap-2 rounded-md bg-muted/40 p-2"
+                                >
+                                  {item.photoUrl ? (
+                                    <a
+                                      href={item.photoUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="shrink-0"
+                                      aria-label={`Open evidence photo for ${item.label}`}
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={item.photoUrl}
+                                        alt={`Evidence — ${item.label}`}
+                                        className="h-11 w-14 rounded object-cover"
+                                        loading="lazy"
+                                      />
+                                    </a>
+                                  ) : null}
+                                  <div className="min-w-0">
+                                    <p className="font-medium">{item.label}</p>
+                                    <p className="line-clamp-2 text-muted-foreground">
+                                      {item.note}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="sm"
+                      className="w-full"
+                    >
+                      <Link href="/field-checks">Open field checks</Link>
+                    </Button>
                   </div>
                 )}
               </div>

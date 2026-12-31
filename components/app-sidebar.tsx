@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChevronDownIcon,
+  ClipboardCheckIcon,
   FuelIcon,
   LayoutDashboard,
   LogOutIcon,
@@ -54,6 +55,7 @@ type NavItem = {
 
 const MAIN_NAV: NavItem[] = [
   { title: "Shift Dashboard", href: "/", icon: LayoutDashboard },
+  { title: "Field Checks", href: "/field-checks", icon: ClipboardCheckIcon },
   { title: "Fleet & Units", href: "/fleet", icon: TruckIcon },
   { title: "Hauling Trips", href: "/trips", icon: RouteIcon },
   { title: "Fuel & Cost", href: "/fuel", icon: FuelIcon },

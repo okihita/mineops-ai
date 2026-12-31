@@ -162,6 +162,23 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           shiftId: state.shiftId,
           units,
           workOrders: state.workOrders,
+          fieldChecks: state.fieldChecks.map((check) => ({
+            code: check.code,
+            unitId: check.unitId,
+            checkType: check.checkType,
+            inspectorName: check.inspectorName,
+            status: check.status,
+            failedCount: check.failedCount,
+            checkedAt: check.checkedAt,
+            workOrderId: check.workOrderId,
+            failedItems: check.items
+              .filter((item) => item.result === "fail")
+              .map((item) => ({
+                label: item.label,
+                note: item.note,
+                photoUrl: item.photoUrl,
+              })),
+          })),
           tripsCount: state.trips.filter(
             (trip) => trip.shiftId === state.shiftId
           ).length,
