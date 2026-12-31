@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   DIESEL_PRICE_IDR,
   FleetUnit,
+  FUEL_VARIANCE_THRESHOLD,
   SHIFTS,
   ShiftId,
   computeShiftKPIs,
@@ -17,7 +18,7 @@ function buildLocalAnalysis(
   const fuelAnomalies = units.filter(
     (u) =>
       u.payloadMT > 0 &&
-      u.fuelLiters / u.payloadMT > u.baselineLitersPerMT * 1.15
+      u.fuelLiters / u.payloadMT > u.baselineLitersPerMT * FUEL_VARIANCE_THRESHOLD
   );
   const idleUnits = units.filter((u) => u.idleMinutes >= 60);
   const maintUnits = units.filter((u) => u.status === "Maintenance Due");
