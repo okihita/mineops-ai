@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireUser } from "@/lib/auth/guard";
+import { query } from "@/lib/db/client";
 import {
   DIESEL_PRICE_IDR,
   FleetUnit,
@@ -89,8 +91,14 @@ function buildLocalAnalysis(
   ].join("\n");
 }
 
+const GEMINI_FLASH_INPUT_USD_PER_MILLION = 0.3;
+const GEMINI_FLASH_OUTPUT_USD_PER_MILLION = 2.5;
+
 export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth.error) return auth.error;
   try {
+    const startedAt = Date.now();
     const body = await req.json().catch(() => ({}));
     const shiftId: ShiftId = body.shiftId === "night" ? "night" : "day";
     const shift = SHIFTS[shiftId];
@@ -100,7 +108,21 @@ export async function POST(req: NextRequest) {
     const question =
       typeof body.question === "string" ? body.question.trim() : "";
 
-    const geminiKey = process.env.GEMINI_API_KEY;
+    const externalLlmEnabled =
+      process.env.AI_LLM_ENABLED === "true" && Boolean(process.env.GEMINI_API_KEY);
+    const geminiKey = externalLlmEnabled ? process.env.GEMINI_API_KEY : null;
+    let analysis = buildLocalAnalysis(
+      units,
+      shift.label,
+      shift.targetMT,
+      question
+    );
+    let provider = "local";
+    let model = "deterministic-v2";
+    let tokensIn = 0;
+    let tokensOut = 0;
+    let costUsd = 0;
+
     if (geminiKey) {
       const prompt = `You are a senior mining operations AI analyst. Analyze this shift data concisely in plain text (no markdown):
 Site: ${shift.site}
@@ -109,29 +131,63 @@ Target: ${shift.targetMT} MT
 Fleet Data: ${JSON.stringify(units)}
 ${question ? `User Question: ${question}` : "Provide a concise shift summary, top fuel/idle/maintenance anomalies, and immediate actions."}`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-          }),
-        }
-      );
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+            }),
+          }
+        );
 
-      if (res.ok) {
-        const data = await res.json();
-        const text =
-          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-          buildLocalAnalysis(units, shift.label, shift.targetMT, question);
-        return NextResponse.json({ analysis: text, source: "gemini" });
+        if (res.ok) {
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (typeof text === "string" && text.trim().length > 0) {
+            analysis = text;
+          }
+          provider = "gemini";
+          model = "gemini-2.5-flash";
+          tokensIn = Number(data?.usageMetadata?.promptTokenCount ?? 0) || 0;
+          tokensOut =
+            Number(data?.usageMetadata?.candidatesTokenCount ?? 0) || 0;
+          costUsd =
+            (tokensIn / 1_000_000) * GEMINI_FLASH_INPUT_USD_PER_MILLION +
+            (tokensOut / 1_000_000) * GEMINI_FLASH_OUTPUT_USD_PER_MILLION;
+        }
+      } catch (error) {
+        console.error("Gemini analysis failed; using local engine", error);
       }
     }
 
+    const latencyMs = Math.max(0, Date.now() - startedAt);
+    try {
+      await query(
+        `INSERT INTO ai_events
+          (actor_id, route, question, intent, provider, model, answer, latency_ms, tokens_in, tokens_out, cost_usd, refusal)
+         VALUES ($1, 'analyze', $2, 'shift_analysis', $3, $4, $5, $6, $7, $8, $9, false)`,
+        [
+          auth.user.id,
+          question || `Shift summary analysis · ${shift.label}`,
+          provider,
+          model,
+          analysis.slice(0, 4000),
+          latencyMs,
+          Math.round(tokensIn),
+          Math.round(tokensOut),
+          Number(costUsd.toFixed(6)),
+        ]
+      );
+    } catch (error) {
+      console.error("Failed to log ai_event", error);
+    }
+
     return NextResponse.json({
-      analysis: buildLocalAnalysis(units, shift.label, shift.targetMT, question),
-      source: "local-engine",
+      analysis,
+      source: provider === "gemini" ? "gemini" : "local-engine",
     });
   } catch {
     return NextResponse.json(

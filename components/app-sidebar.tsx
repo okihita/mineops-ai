@@ -13,6 +13,7 @@ import {
   RouteIcon,
   SettingsIcon,
   ShipIcon,
+  ShieldCheckIcon,
   TruckIcon,
   WorkflowIcon,
   WrenchIcon,
@@ -45,13 +46,14 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { ROLE_LABELS } from "@/lib/rbac";
+import { ROLE_LABELS, can, type Permission } from "@/lib/rbac";
 
 type NavItem = {
   title: string;
   href: string;
   icon: LucideIcon;
   badge?: "openWorkOrders";
+  permission?: Permission;
 };
 
 const MAIN_NAV: NavItem[] = [
@@ -71,6 +73,12 @@ const MAIN_NAV: NavItem[] = [
 
 const BOTTOM_NAV: NavItem[] = [
   { title: "Ops Workflow", href: "/ops-workflow", icon: WorkflowIcon },
+  {
+    title: "AI Governance",
+    href: "/ai-governance",
+    icon: ShieldCheckIcon,
+    permission: "ai_governance:view",
+  },
   { title: "Settings", href: "/settings", icon: SettingsIcon },
 ];
 
@@ -104,7 +112,9 @@ export default function AppSidebar() {
   };
 
   const renderItems = (items: NavItem[]) =>
-    items.map((item) => {
+    items
+      .filter((item) => !item.permission || can(user?.role, item.permission))
+      .map((item) => {
       const active = isActive(item.href);
       const badgeCount = item.badge === "openWorkOrders" ? openWorkOrders : 0;
       return (
