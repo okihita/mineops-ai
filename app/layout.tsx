@@ -2,11 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import InlineScript from "./inline-script";
-import AppSidebar from "@/components/app-sidebar";
-import { OpsProvider } from "@/components/ops-provider";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import AppShell from "@/components/app-shell";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -40,15 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <InlineScript html={THEME_INIT_SCRIPT} />
       </head>
       <body className="min-h-svh bg-background text-foreground">
-        <OpsProvider>
-          <TooltipProvider>
-            <SidebarProvider>
-              <AppSidebar />
-              <SidebarInset className="min-h-svh">{children}</SidebarInset>
-            </SidebarProvider>
-            <Toaster position="top-right" closeButton />
-          </TooltipProvider>
-        </OpsProvider>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

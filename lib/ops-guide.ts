@@ -1,0 +1,239 @@
+export interface GuideStep {
+  id: string;
+  label: string;
+  detail: string;
+}
+
+export interface GuidePlan {
+  title: string;
+  steps: GuideStep[];
+}
+
+const GUIDES: Record<string, GuidePlan> = {
+  "/": {
+    title: "Shift Dashboard tour",
+    steps: [
+      {
+        id: "kpis",
+        label: "Read the five shift KPIs",
+        detail:
+          "Coal hauled vs target, active fleet, fuel rate against the flag limit, cycle time and flagged anomalies.",
+      },
+      {
+        id: "shift",
+        label: "Switch day and night shift",
+        detail:
+          "Use the shift selector in the header. Every workspace follows the active shift.",
+      },
+      {
+        id: "tabs",
+        label: "Inspect hauling, fuel and maintenance tabs",
+        detail:
+          "Filter units by status, review per-truck fuel variance and change work-order status.",
+      },
+      {
+        id: "trip",
+        label: "Log a hauling trip",
+        detail:
+          "Log trip opens a validated dialog; KPI totals update and the row lands in Hauling Trips.",
+      },
+      {
+        id: "ask",
+        label: "Ask Tanya Ops a question",
+        detail:
+          "Open the right-side assistant with ⌘J or the rail, then try a suggested question.",
+      },
+    ],
+  },
+  "/fleet": {
+    title: "Fleet & Units tour",
+    steps: [
+      {
+        id: "filter",
+        label: "Filter the fleet roster",
+        detail: "Search by unit, model or route, and combine type and status filters.",
+      },
+      {
+        id: "detail",
+        label: "Open a unit detail sheet",
+        detail:
+          "Details shows fuel rate vs baseline, service hours remaining, recent trips and related work orders.",
+      },
+      {
+        id: "service",
+        label: "Check service remaining hours",
+        detail:
+          "Units close to their service interval are the first candidates for a maintenance order.",
+      },
+      {
+        id: "export",
+        label: "Export the filtered fleet list",
+        detail: "Export fleet CSV downloads the current filter result.",
+      },
+    ],
+  },
+  "/trips": {
+    title: "Hauling Trips tour",
+    steps: [
+      {
+        id: "filter",
+        label: "Filter trips by shift or search",
+        detail: "Narrow the ledger down to a unit, trip ID or route.",
+      },
+      {
+        id: "log",
+        label: "Log a manual trip",
+        detail:
+          "Log trip adds a manual record to the active shift and updates unit totals immediately.",
+      },
+      {
+        id: "page",
+        label: "Page through the seeded ledger",
+        detail:
+          "The seed data expands each truck's aggregated shift totals into individual trips.",
+      },
+      {
+        id: "export",
+        label: "Export the filtered trip ledger",
+        detail: "Export CSV downloads every trip matching the current filters.",
+      },
+    ],
+  },
+  "/fuel": {
+    title: "Fuel & Cost tour",
+    steps: [
+      {
+        id: "variance",
+        label: "Compare truck burn to baseline",
+        detail:
+          "Each truck is flagged when L/MT exceeds its baseline by more than 15%.",
+      },
+      {
+        id: "route",
+        label: "Review cost by route",
+        detail: "Route cards group payload, fuel and diesel cost for the active shift.",
+      },
+      {
+        id: "issue",
+        label: "Log a fuel issue",
+        detail: "Fuel issues record litres from the bowser; they are separate from burn telemetry.",
+      },
+      {
+        id: "price",
+        label: "Check the diesel benchmark",
+        detail: "Change the price in Settings to recalculate every cost figure.",
+      },
+    ],
+  },
+  "/maintenance": {
+    title: "Maintenance tour",
+    steps: [
+      {
+        id: "orders",
+        label: "Review active work orders",
+        detail: "Open, In Progress and Resolved counts reflect the shared work-order store.",
+      },
+      {
+        id: "create",
+        label: "Create a work order",
+        detail: "New work order captures unit, priority, issue and assignee.",
+      },
+      {
+        id: "status",
+        label: "Change work order status",
+        detail: "Use the status dropdown; changes persist and show in Fleet & Units.",
+      },
+      {
+        id: "schedule",
+        label: "Check the preventive schedule",
+        detail:
+          "Units within 25 engine hours are Due soon — Schedule pre-fills a work order.",
+      },
+    ],
+  },
+  "/ops-workflow": {
+    title: "Ops Workflow tour",
+    steps: [
+      {
+        id: "diagram",
+        label: "Read the end-to-end workflow",
+        detail: "Stages 01–04 run in the first row and continue into 05–08 in the second.",
+      },
+      {
+        id: "stages",
+        label: "Walk the stage cards",
+        detail: "Each stage lists equipment, data captured and the KPI to watch.",
+      },
+      {
+        id: "data",
+        label: "Follow the data loop",
+        detail: "Field records become the shift dataset, KPI engine, analyst answer and action.",
+      },
+      {
+        id: "triggers",
+        label: "Review KPI triggers",
+        detail: "The table maps formulas and thresholds to typical actions.",
+      },
+    ],
+  },
+  "/settings": {
+    title: "Settings tour",
+    steps: [
+      {
+        id: "price",
+        label: "Set the diesel price",
+        detail: "Changing it recalculates fuel cost and cost-by-route immediately.",
+      },
+      {
+        id: "theme",
+        label: "Switch appearance",
+        detail: "Light is the default; the choice persists in this browser.",
+      },
+      {
+        id: "dataset",
+        label: "Inspect the demo dataset",
+        detail: "Units, trips, work orders and fuel issues are stored in localStorage.",
+      },
+      {
+        id: "reset",
+        label: "Reset demo data",
+        detail: "Reset restores the seed dataset after a confirmation.",
+      },
+    ],
+  },
+};
+
+export function guideForRoute(pathname: string | undefined): GuidePlan {
+  const normalized = !pathname || pathname === "/" ? "/" : pathname.replace(/\/+$/, "") || "/";
+  return GUIDES[normalized] ?? GUIDES["/"];
+}
+
+export const GUIDE_STORAGE_KEY = "mineops.guide.v1";
+
+export function readGuideProgress(): Record<string, string[]> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(GUIDE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object") return {};
+    const result: Record<string, string[]> = {};
+    Object.entries(parsed as Record<string, unknown>).forEach(([route, ids]) => {
+      if (Array.isArray(ids)) {
+        result[route] = ids.filter((id): id is string => typeof id === "string");
+      }
+    });
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export function writeGuideProgress(progress: Record<string, string[]>): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GUIDE_STORAGE_KEY, JSON.stringify(progress));
+  } catch {
+    // Storage unavailable; guide progress stays in memory for this session.
+  }
+}
