@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import PageHeader from "@/components/page-header";
+import { NewShipmentDialog } from "@/components/port/new-shipment-dialog";
 import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,7 +70,7 @@ function formatDateLabel(dateOnly: string): string {
 }
 
 export default function PortPage() {
-  const { state, updateShipmentStatus } = useOps();
+  const { state, updateShipmentStatus, refresh } = useOps();
   const { user } = useAuth();
   const canUpdate = can(user?.role, "port:update");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -118,7 +119,13 @@ export default function PortPage() {
           { label: "Operations", href: "/" },
           { label: "Port & Barge" },
         ]}
-      />
+      >
+        <NewShipmentDialog
+          canCreate={canUpdate}
+          existingShipments={shipments}
+          onCreated={refresh}
+        />
+      </PageHeader>
 
       <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8">
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6">
