@@ -25,15 +25,16 @@ Nusantara.
 
 | JD area | What is in this repo |
 |---|---|
-| Full-stack delivery | Next.js 16 + React 19 + TypeScript, 24 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
+| Full-stack delivery | Next.js 16 + React 19 + TypeScript, 25 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
 | Mining domain | Shift dashboard (MT vs target, active fleet, L/MT vs flag limit, cycle time), hauling ledger, fuel variance & cost, P2H pre-start checks with photo evidence, work-order queue + preventive schedule, port stockpile / quality / laycan / demurrage, staged barge workflow, pit-to-barge reference |
 | AI Management | **Ops Intelligence** explainable predictive-maintenance scoring + hauling/production recovery simulator + model card, Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 32-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
 | Auth, RBAC & security | Signed HTTP-only JWT sessions, server-side page gate (`proxy.ts`), 3 field roles with permission matrix enforced in every write route, rate-limited demo reset, security headers, image MIME/size validation |
 | Closed-loop workflow | **Action Center** (`/actions`, authenticated `GET/PATCH /api/actions`): exceptions re-derived from live unit state, Ops Intelligence baseline drivers, open P2H evidence, shipment demurrage and port survey variance; prioritized Critical/High/Watch; suggested owner, assignee (3 demo users), acknowledge → resolve-with-note → reopen transitions with domain RBAC and audit log (`ops_actions` + `audit_log`); resolving never mutates KPIs/work orders |
 | Reporting & handover | 7/30-day performance trends from `daily_kpis` (production vs target, fuel L/MT vs 0.66 limit, shift-lane comparison, daily log + CSV); deterministic server-built shift handover (priority actions, maintenance watchlist, outstanding WOs/P2H/shipments, sign-off lines) with Copy handover and A4 Print / Save PDF via print CSS; authenticated `/api/reports` |
 | Stockpile & quality | **Stockpile & Quality** (`/stockpile`, `GET/POST /api/stockpile`): material ledger with Opening/Receipt/Load/Adjustment movements, running balance, event-sequence SVG balance path, weighbridge variance vs ±1.5% tolerance, draft-survey variance vs ±0.5%, coal quality spec compliance (illustrative export specs: GAR ≥4,200, TM ≤30%, Ash ≤7%, Sulphur ≤0.80), GAR trend with below-spec markers, sample table; Planner/Manager adjustment dialog posts signed delta in a transaction (`port_metrics.stockpile_mt` + `stockpile_movements` + `audit_log`), role-gated and validated; seeded ledger closes at exactly 12,480 MT |
+| Weighbridge intake | **Weighbridge Tickets** (`/weighbridge`, `GET/POST /api/weighbridge`): seeded demo batch of **72 tickets / 3,895 MT net** tying exactly to `port_metrics.weighed_mt_today`; summary cards (register count/net, port weighed vs crushed +55 MT / +1.43%, import batches), filterable/paginated ticket register (shift, source, search), batch history and intake rules. CSV import (Planner/Manager `port:update`) parses/previews in-browser with BOM/CRLF/quoted fields, header and row validation, duplicate ticket detection (existing register + within batch), 500-row cap; server re-validates and commits `weighbridge_import_batches` + `weighbridge_tickets` + `audit_log` in one transaction, rejecting the whole batch on any issue. Manual ticket (`trip:create`, all roles) has live net = gross − tare preview and duplicate rejection; field supervisor gets 403 on CSV import. Pure `lib/weighbridge.ts` + 9 tests. No live weighbridge hardware feed is connected. |
 | Evidence & UX | Installable **PWA** (manifest, icons, service worker app shell + offline fallback), mobile-first P2H dialog with camera capture and client-side compression, **IndexedDB offline P2H queue** with automatic reconnect sync, Web Locks cross-tab serialization and `clientRequestId` idempotency, required photo per failed item, automatic work order with safety-critical priority, authenticated attachment endpoint, light/dark theme, docked assistant on desktop + sheet/mobile |
-| Testing & DevOps | 69 unit tests (Vitest) across RBAC, KPI engine, P2H templates, Ops Intelligence, offline queue idempotency, Action Center exception derivation and RBAC mapping, stockpile reconciliation/quality spec validation, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
+| Testing & DevOps | 78 unit tests (Vitest) across RBAC, KPI engine, P2H templates, Ops Intelligence, offline queue idempotency, Action Center exception derivation and RBAC mapping, stockpile reconciliation/quality spec validation, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
 
 ## Architecture
 
@@ -41,7 +42,7 @@ Nusantara.
 flowchart LR
   Browser --> Next[Next.js 16 App Router]
   Next --> Proxy[proxy.ts session gate]
-  Next --> API[API routes: auth, ops, reports, actions, stockpile, AI]
+  Next --> API[API routes: auth, ops, reports, actions, stockpile, weighbridge, AI]
   API --> DB[(Neon Postgres)]
   API --> Blob[(Vercel Blob)]
   API -. fallback .-> DB
@@ -70,6 +71,7 @@ flowchart LR
   limitation and the model card — no trained ML model is claimed.
 - **Reporting & handover:** `app/reports/page.tsx` reads `/api/reports?window=7|30&shift=all|day|night&handoverShift=day|night`. `lib/reporting.ts` is pure: `buildPerformanceReport` aggregates `daily_kpis` into daily/shift/window summaries with prior-window comparison, fuel-limit flags, best/lowest day and CSV-ready points; `buildHandoverReport` combines `computeShiftKPIs` and `buildOpsIntelligence` with open WOs, P2H checks, shipments/port and deterministic notes/actions. The handover sheet has `data-report-handover`; print CSS (`app/globals.css`) hides app chrome/screen sections and outputs an A4 handover. No writes.
 - **Action Center:** `app/actions/page.tsx` fetches `/api/actions?shift=day|night` and renders derived exceptions + workflow state. `lib/action-center.ts` is pure: it builds the selected shift with `buildOpsIntelligence`, turns recommendations into stable keys (e.g. `maintenance_DT-104`, `hauling_idle_recovery`, `production_target_gap`, `fuel_excess_recovery`), adds per-check P2H and port demurrage/draft-variance exceptions, merges persisted `ops_actions` rows and assignees, and sorts Critical → High → Watch. `PATCH /api/actions` accepts `{ actionKey, action: acknowledge|assign|resolve|reopen, shift, assigneeId?, note? }`: it re-derives the target to look up its category, checks the existing domain permission (`work_order:update` for Maintenance, `field_check:verify` for Field Safety, `port:update` for Port, `fuel_issue:create` for Fuel, `trip:create` for Hauling/Production), validates transitions inside a Postgres transaction and writes `audit_log`. The UI dialog handles ownership, a required resolution note (≥4 chars), role read-only states and a reopen path. Resolving records human follow-up only — it does not rewrite KPIs, P2H checks or work orders.
+- **Weighbridge Tickets:** `app/weighbridge/page.tsx` reads `/api/weighbridge` and renders four summary cards, a filterable 10-per-page ticket register, batch history and intake guidance. `lib/weighbridge.ts` is pure: `parseWeighbridgeCsv` handles BOM, CRLF, blank lines, quoted fields and header/column-count errors, returning row-level previews and normalised tickets; `validateWeighbridgeTicket` / `validateWeighbridgeBatch` enforce ticket number format/uniqueness, WITA-local or zoned timestamps, `DT-###` dump-truck units, destinations, 10–150 MT gross, 5–50 MT tare, 1–120 MT net, two-decimal precision and duplicate detection; `buildWeighbridgeSnapshot` sums register tonnes and reconciles against `port_metrics`. `POST /api/weighbridge` supports `mode: "manual"` (`trip:create`) and `mode: "import"` (`port:update`, 1–500 rows); both re-validate server-side, reject duplicates, and write `weighbridge_import_batches` + `weighbridge_tickets` + `audit_log` in one transaction (import all-or-nothing). The seeded demo batch is 72 tickets / 3,895 MT net and reconciles to the port weighed snapshot; no live hardware feed is connected.
 - **Stockpile & Quality:** `app/stockpile/page.tsx` reads `/api/stockpile?days=7|14|30`. `lib/stockpile.ts` is pure: `buildStockpileSnapshot` filters ledger movements and samples by window, computes opening (Opening row or balance before first movement), receipts, loads, adjustments, closing, weighbridge variance and tolerance flags, latest sample assessment and breach count; `assessCoalQuality` evaluates the four illustrative specs with headroom; `validateStockpileAdjustment` enforces signed ±5,000 MT, up to two decimals, note ≥4 chars and non-negative next balance. `POST /api/stockpile` requires `port:update`, locks the `port_metrics` row `FOR UPDATE`, updates `stockpile_mt`, inserts an Adjustment movement with `balance_after_mt` and writes `audit_log` in one transaction. The ledger is seeded demo evidence; no live weighbridge or lab feed is connected.
 - **PWA & offline field capture:** `app/manifest.ts` + icons make the app
   installable; `public/sw.js` precaches static assets, bypasses HTTP cache on
@@ -114,6 +116,7 @@ Permissions are defined once in `lib/rbac.ts`: `trip:create`,
 | `/trips` | Hauling ledger (10/page, filters, CSV, manual trip logging at the top, per-trip diesel price snapshot for cost) |
 | `/port` | Jetty control room: stockpile/crushed/weighed/loaded MT, product quality (GAR, TM, ash, sulphur), draft-survey variance warning, barge queue with laycan + demurrage, one-step-at-a-time status workflow |
 | `/stockpile` | **Stockpile & Quality:** material balance summary cards, stockpile movement ledger + running-balance SVG, weighbridge/draft-survey tolerance checks, latest-sample spec compliance, GAR trend vs floor, quality samples table, and a Planner/Manager-only **Record adjustment** dialog (live new-balance preview, transactional write + audit) |
+| `/weighbridge` | **Weighbridge Tickets:** summary cards, CSV import dialog (file or paste preview, template download, row errors and duplicate detection, atomic commit), manual ticket dialog (live gross − tare preview), searchable/filterable paginated register (ticket, WITA time, shift, truck, route/destination, gross/tare/net, source), batch history and intake/RBAC rules |
 | `/fuel` | L/MT vs baseline flags, route cost, fuel-issue ledger with optional pressure-test/receipt photo upload |
 | `/maintenance` | Work-order queue (create, status transitions) and preventive schedule sorted by engine hours |
 | `/actions` | **Action Center:** derived exceptions from the live shift sorted by severity; summary + exposure strips; severity/status filters; card list with suggested owner; detail dialog to assign, acknowledge, resolve with a note or reopen; read-only for roles without the domain permission |
@@ -128,23 +131,25 @@ an overlay/sheet on smaller screens (`⌘J` / `Ctrl+J`). It answers from the
 current in-memory workspace snapshot with route-aware suggestions, deep-link
 actions and a **Panduan** tour per page.
 
-## Data Model (19 tables)
+## Data Model (21 tables)
 
 `users`, `shifts`, `shift_units`, `fuel_prices`, `trips`, `attachments`,
 `fuel_issues`, `work_orders`, `field_checks`, `field_check_items`, `audit_log`,
-`daily_kpis`, `barge_shipments`, `port_metrics`, `stockpile_movements`, `coal_quality_samples`, `ai_events`, `ai_eval_runs`, `ops_actions`.
+`daily_kpis`, `barge_shipments`, `port_metrics`, `stockpile_movements`, `coal_quality_samples`, `weighbridge_import_batches`, `weighbridge_tickets`, `ai_events`, `ai_eval_runs`, `ops_actions`.
 
 Schema, migrations and demo seed live in `db/migrations/0001_init.sql`,
 `db/migrations/0002_offline_capture.sql`, `db/migrations/0003_actions.sql`,
-`db/migrations/0004_stockpile_quality.sql`, and `scripts/seed.ts` /
-`lib/db/seed.ts`. `0002` adds
+`db/migrations/0004_stockpile_quality.sql`, `db/migrations/0005_weighbridge.sql`,
+and `scripts/seed.ts` / `lib/db/seed.ts`. `0002` adds
 `field_checks.client_request_id` with a partial unique index for offline-sync
 idempotency; `0003` adds `ops_actions` (action key, status, assignee,
 acknowledgement/resolution columns, resolution note) for Action Center
 follow-up; `0004` adds `stockpile_movements` (signed quantity, running
 `balance_after_mt` ≥ 0, movement type Opening/Receipt/Load/Adjustment) and
 `coal_quality_samples` (source ROM/Stockpile/Barge loading, GAR, moisture, ash,
-sulphur). Highlights:
+sulphur); `0005` adds `weighbridge_import_batches` and `weighbridge_tickets`
+(unique `ticket_no`, gross > tare, `net_mt = gross_mt - tare_mt`, source
+seed/manual/import, optional batch FK, indexes for time/shift/batch). Highlights:
 
 - Diesel price is append-only: `fuel_prices` rows have `effective_from`; trips
   and fuel issues keep their own `diesel_price_idr` snapshot so historical cost
@@ -188,12 +193,12 @@ sulphur). Highlights:
 ## Testing & CI
 
 ```bash
-npm run check    # tsc --noEmit + eslint + 69 Vitest tests + 32/32 AI eval
+npm run check    # tsc --noEmit + eslint + 78 Vitest tests + 32/32 AI eval
 npm run verify   # check + production build
 ```
 
-- 10 test files / 69 tests: RBAC matrix, KPI engine, P2H checklist templates,
-  Offline queue record/FormData/idempotency/network classification, offline assistant answer, reporting aggregation + shift handover, Action Center derivation/state merge/permission mapping, stockpile ledger reconciliation/window filtering/spec assessment/adjustment validation, Ops Intelligence risk/recovery model, assistant parsing/answer/guards, AI eval suite invariants.
+- 11 test files / 78 tests: RBAC matrix, KPI engine, P2H checklist templates,
+  Offline queue record/FormData/idempotency/network classification, offline assistant answer, reporting aggregation + shift handover, Action Center derivation/state merge/permission mapping, stockpile ledger reconciliation/window filtering/spec assessment/adjustment validation, weighbridge snapshot reconciliation + ticket validation + CSV parsing/preview/duplicate/cap tests, Ops Intelligence risk/recovery model, assistant parsing/answer/guards, AI eval suite invariants.
 - `.github/workflows/ci.yml` runs install → typecheck → lint → tests →
   `eval:ai` → `next build` on pushes/PRs to `develop` and `main`.
 - Production build is verified with no env files present; API routes are
