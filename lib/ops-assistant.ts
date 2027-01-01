@@ -93,6 +93,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/field-checks": "Field Checks",
   "/fleet": "Fleet & Units",
   "/trips": "Hauling Trips",
+  "/dispatch": "Dispatch Board",
   "/port": "Port & Barge",
   "/stockpile": "Stockpile & Quality",
   "/weighbridge": "Weighbridge Tickets",
@@ -142,6 +143,12 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
         "Which barges are loading?",
         "What is the demurrage exposure?",
         "Summarize port and barge status",
+      ];
+    case "/dispatch":
+      return [
+        "Summarize this shift",
+        "What needs attention before handover?",
+        "Which unit should I service first?",
       ];
     case "/stockpile":
       return [
