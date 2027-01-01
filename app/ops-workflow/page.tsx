@@ -6,11 +6,16 @@ import {
   CompassIcon,
   DrillIcon,
   FactoryIcon,
+  FileSignatureIcon,
   FuelIcon,
+  GaugeIcon,
   LayersIcon,
   PickaxeIcon,
   ScaleIcon,
+  SearchIcon,
+  ShieldCheckIcon,
   ShipIcon,
+  SparklesIcon,
   TruckIcon,
   WrenchIcon,
   WorkflowIcon,
@@ -41,7 +46,7 @@ import {
 export const metadata: Metadata = {
   title: "Ops Workflow",
   description:
-    "How a coal mining shift runs end to end — from mine planning and overburden stripping to hauling, ROM stockpile, weighbridge, jetty dispatch and the fleet data captured along the way.",
+    "How a coal mining shift runs end to end — from mine planning and overburden stripping to hauling, ROM stockpile, weighbridge, jetty dispatch and the digital control loop that records, audits and hands over the shift.",
 };
 
 const MAIN_WORKFLOW = `flowchart LR
@@ -60,6 +65,112 @@ const DATA_FLOW = `flowchart LR
   D --> E["Action<br/>fuel check, idle relief, work order, handover"]
   E -.-> A
 `;
+
+const CONTROL_LOOP = `flowchart LR
+  PLAN["Shift plan + roster"] --> P2H["P2H field checks"]
+  P2H --> WO["Work orders"]
+  WO --> DISPATCH["Dispatch Board"]
+  DISPATCH --> TRIPS["Hauling trips"]
+  TRIPS --> WB["Weighbridge tickets"]
+  WB --> STOCK["Stockpile + quality"]
+  STOCK --> PORT["Port + Barge"]
+  PORT --> HAND["Handover sign-off"]
+  HAND --> AUDIT["Audit Trail"]
+  AUDIT --> INTEL["Ops Intelligence + Tanya"]
+  INTEL -.-> PLAN
+`;
+
+type WorkspaceModule = {
+  title: string;
+  href: string;
+  linkLabel: string;
+  icon: LucideIcon;
+  role: string;
+  body: string;
+};
+
+const WORKSPACE_MODULES: WorkspaceModule[] = [
+  {
+    title: "Field Checks & P2H",
+    href: "/field-checks",
+    linkLabel: "Open Field Checks",
+    icon: ClipboardListIcon,
+    role: "Capture + verify · offline PWA",
+    body: "Pre-start inspections with a required photo per failed item, IndexedDB offline queue with Web Locks and idempotent sync, and automatic safety-priority work orders.",
+  },
+  {
+    title: "Fleet, Trips & Fuel",
+    href: "/trips",
+    linkLabel: "Open Hauling Trips",
+    icon: TruckIcon,
+    role: "Shift roster + ledger",
+    body: "Roster status, hauling trip ledger, payload and fuel per route, and L/MT variance against unit baselines; Fleet and Fuel & Cost add unit detail and fuel-issue evidence.",
+  },
+  {
+    title: "Dispatch Board",
+    href: "/dispatch",
+    linkLabel: "Open Dispatch Board",
+    icon: GaugeIcon,
+    role: "Planner + Manager assign · all roles advance",
+    body: "Roster-derived lanes with loader health, truck cycle state machine, queue order and an explainable 0–100 recommendation with confirmation. Manual board — no live GPS claim.",
+  },
+  {
+    title: "Maintenance & Work Orders",
+    href: "/maintenance",
+    linkLabel: "Open Equipment Maintenance",
+    icon: WrenchIcon,
+    role: "Workshop queue + schedule",
+    body: "Work orders raised manually or from failed P2H checks, service-hour forecast and one-step status workflow feeding the risk baseline and handover watchlist.",
+  },
+  {
+    title: "Stockpile & Quality",
+    href: "/stockpile",
+    linkLabel: "Open Stockpile & Quality",
+    icon: LayersIcon,
+    role: "Planner + Manager writes",
+    body: "Material ledger closing exactly at 12,480 MT, balance path, weighbridge/draft tolerances, GAR trend, manual lab sample intake with live export-spec preview and audited adjustments.",
+  },
+  {
+    title: "Weighbridge Tickets",
+    href: "/weighbridge",
+    linkLabel: "Open Weighbridge Tickets",
+    icon: ScaleIcon,
+    role: "CSV import · port:update",
+    body: "72-ticket seeded register tying exactly to the port weighed snapshot, filterable ledger, atomic CSV preview/validation/dedupe and manual ticket entry with live net preview.",
+  },
+  {
+    title: "Port & Barge",
+    href: "/port",
+    linkLabel: "Open Port & Barge",
+    icon: ShipIcon,
+    role: "One-way status + Add barge · port:update",
+    body: "Jetty quality snapshot, demurrage exposure, one-way Loading → Sailed → At anchorage → Transshipped workflow and manual barge-laycan registration with live spec preview.",
+  },
+  {
+    title: "Reports & Handover",
+    href: "/reports",
+    linkLabel: "Open Reports & Handover",
+    icon: FileSignatureIcon,
+    role: "Publish · port:update; acknowledge · trip:create",
+    body: "7/30-day performance charts, daily ledger CSV, deterministic handover sheet with A4 print, immutable handover snapshot publish/acknowledge lock and a read-only JSON snapshot inspector.",
+  },
+  {
+    title: "Action Center & Ops Intelligence",
+    href: "/actions",
+    linkLabel: "Open Action Center",
+    icon: SparklesIcon,
+    role: "Derived exceptions + baseline",
+    body: "Critical/High/Watch exceptions with named owners, audited follow-up and reopening; Ops Intelligence adds explainable maintenance risk, recovery simulator and model card.",
+  },
+  {
+    title: "Audit Trail & AI Governance",
+    href: "/audit",
+    linkLabel: "Open Audit Trail",
+    icon: ShieldCheckIcon,
+    role: "Read-only explorer · Manager governance",
+    body: "Searchable append-only audit_log with metadata JSON and CSV export; Manager-only AI governance adds read-only guards, telemetry, feedback and the 34-case deterministic eval suite.",
+  },
+];
 
 type Stage = {
   step: string;
@@ -249,11 +360,15 @@ export default function OpsWorkflowPage() {
               A coal mining shift is a chain of dependent stages. Overburden
               must move before coal is exposed, coal must be loaded before it
               can be hauled, and every tonne must be weighed and sampled before
-              it ships. Fleet data captures what happens at each handover.
+              it ships. Fleet data captures what happens at each handover, and
+              MineOps wraps that material chain in an auditable digital control
+              loop — from P2H checks and dispatch lanes to locked handover
+              snapshots and the append-only audit trail.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Badge variant="secondary">8 workflow stages</Badge>
-              <Badge variant="secondary">2 Mermaid diagrams</Badge>
+              <Badge variant="secondary">3 Mermaid diagrams</Badge>
+              <Badge variant="secondary">10 control modules</Badge>
               <Badge variant="secondary">5 shift KPI triggers</Badge>
             </div>
           </section>
@@ -366,6 +481,85 @@ export default function OpsWorkflowPage() {
               />
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <SearchIcon className="size-4 text-amber-600 dark:text-amber-400" />
+                Digital control loop and workspace map
+              </CardTitle>
+              <CardDescription>
+                The physical stages above are wrapped by a second loop: capture
+                evidence, plan and dispatch, record tonnes and quality, sign the
+                handover, then keep every write accountable in the audit log.
+                The same loop powers the header Search button and ⌘K command
+                palette over role-filtered pages and eight live record tables.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <MermaidDiagram
+                chart={CONTROL_LOOP}
+                label="Digital control loop: shift plan and roster to P2H field checks, work orders, Dispatch Board, hauling trips, weighbridge tickets, stockpile and quality, Port and Barge, handover sign-off, Audit Trail, Ops Intelligence and Tanya, feeding back to the next shift plan."
+                className="min-w-[760px] max-w-[1100px]"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Solid arrows follow the shift record; the dashed arrow feeds the
+                next plan. No live GPS, weighbridge hardware, lab instrument,
+                barge or tug feed is connected — every record is manual or
+                seeded demo evidence and every write is audited.
+              </p>
+            </CardContent>
+          </Card>
+
+          <section aria-labelledby="modules-heading" className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <h2
+                id="modules-heading"
+                className="font-heading text-lg font-semibold tracking-tight"
+              >
+                How each workspace closes the loop
+              </h2>
+              <span className="text-xs text-muted-foreground">
+                Planner, Manager and Field Supervisor permissions apply
+              </span>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {WORKSPACE_MODULES.map((module) => (
+                <Card key={module.title} className="flex h-full flex-col">
+                  <CardHeader className="gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+                        <module.icon className="size-4" />
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className="max-w-[70%] shrink-0 text-right text-[10px] leading-tight whitespace-normal"
+                      >
+                        {module.role}
+                      </Badge>
+                    </div>
+                    <CardTitle className="text-base">{module.title}</CardTitle>
+                    <CardDescription className="text-[12.5px] leading-relaxed">
+                      {module.body}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="mt-auto">
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="w-full gap-1.5 text-xs"
+                    >
+                      <Link href={module.href}>
+                        {module.linkLabel}
+                        <ArrowRightIcon className="size-3.5" />
+                      </Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
 
           <section aria-labelledby="support-heading" className="space-y-3">
             <h2
