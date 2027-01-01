@@ -259,7 +259,7 @@ export async function GET(request: NextRequest) {
         title: `${row.id} · ${row.unit_id}`,
         subtitle: truncateSearchText(row.issue),
         meta: `${row.priority} · ${row.status}`,
-        href: "/maintenance",
+        href: `/maintenance?q=${encodeURIComponent(row.id)}`,
       });
     }
     for (const row of fieldCheckRows) {
@@ -270,7 +270,7 @@ export async function GET(request: NextRequest) {
         title: `${row.check_code} · ${row.unit_id}`,
         subtitle: `${row.check_type} · ${failed} failed item${failed === 1 ? "" : "s"} · ${row.inspector_name}`,
         meta: `${row.status} · ${witaTime(toIso(row.checked_at))} WITA`,
-        href: "/field-checks",
+        href: `/field-checks?q=${encodeURIComponent(row.check_code)}`,
       });
     }
     for (const row of ticketRows) {
@@ -300,7 +300,7 @@ export async function GET(request: NextRequest) {
         title: `${row.id} · ${row.barge_name}`,
         subtitle: `${row.tug_name} → ${row.destination}`,
         meta: `${row.status} · ${fmtMT(row.coal_mt)}`,
-        href: "/port",
+        href: `/port?q=${encodeURIComponent(row.id)}`,
       });
     }
     for (const row of movementRows) {
