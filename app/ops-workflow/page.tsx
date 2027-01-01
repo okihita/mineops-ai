@@ -151,7 +151,7 @@ const STAGES: Stage[] = [
     summary:
       "Every dispatched load crosses the weighbridge and is sampled for moisture, ash, sulphur and calorific value so shipments meet buyer specifications.",
     equipment: "Weighbridge, sampling lab and survey.",
-    data: "Net tonnes per ticket, GAR/ADB quality results, moisture.",
+    data: "Net tonnes per ticket, GAR, moisture, ash and sulphur quality results.",
     kpi: "Weighbridge accuracy and specification compliance.",
   },
   {

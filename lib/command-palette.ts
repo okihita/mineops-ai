@@ -173,7 +173,7 @@ export const COMMAND_PAGES: CommandPage[] = [
   {
     id: "page-ai-governance",
     title: "AI Governance",
-    description: "AI telemetry, controls and 32-case evaluation suite",
+    description: "AI telemetry, controls and 34-case evaluation suite",
     href: "/ai-governance",
     group: "Reference",
     icon: "governance",

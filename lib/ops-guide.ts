@@ -265,7 +265,7 @@ const GUIDES: Record<string, GuidePlan> = {
         id: "eval",
         label: "Run the deterministic evaluation",
         detail:
-          "The 32-case suite runs live; Manager-only 'Run evaluation & save' persists pass rate and case results into ai_eval_runs.",
+          "The 34-case suite runs live; Manager-only 'Run evaluation & save' persists pass rate and case results into ai_eval_runs.",
       },
       {
         id: "feedback",
