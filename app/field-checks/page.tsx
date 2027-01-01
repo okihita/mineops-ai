@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import FieldCheckDialog from "@/components/field-checks/field-check-dialog";
+import QueuedCheckRow from "@/components/field-checks/queued-check-row";
 import PageHeader from "@/components/page-header";
 import ShiftSelect from "@/components/shift-select";
 import { useOps } from "@/components/ops-provider";
@@ -179,6 +180,7 @@ export default function FieldChecksPage() {
                   <Button
                     type="button"
                     size="sm"
+                    variant={online ? "default" : "outline"}
                     onClick={() => void syncQueuedFieldChecks()}
                     disabled={syncingQueued || !online}
                   >
@@ -204,37 +206,15 @@ export default function FieldChecksPage() {
                     ? checkTypeFor(unit.type)
                     : "P2H pre-start check";
                   return (
-                    <div
+                    <QueuedCheckRow
                       key={record.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background/80 px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="font-medium text-foreground">
-                          {record.unitId} · {checkType}
-                          <span className="ml-2 font-normal text-muted-foreground">
-                            {record.failedCount} failed item
-                            {record.failedCount === 1 ? "" : "s"}
-                            {record.createWorkOrder && record.failedCount > 0
-                              ? " · work order on sync"
-                              : ""}
-                          </span>
-                        </p>
-                        <p className="text-muted-foreground">
-                          Queued in {shift.label} · {formatDateTime(record.queuedAt)}{" "}
-                          · stored on this device only
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDiscardTarget(record.id)}
-                        disabled={syncingQueued}
-                      >
-                        <Trash2Icon />
-                        Discard
-                      </Button>
-                    </div>
+                      record={record}
+                      checkType={checkType}
+                      shiftLabel={shift.label}
+                      queuedAtLabel={formatDateTime(record.queuedAt)}
+                      disabled={syncingQueued}
+                      onDiscard={() => setDiscardTarget(record.id)}
+                    />
                   );
                 })}
               </CardContent>
