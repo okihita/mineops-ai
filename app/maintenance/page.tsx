@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ChevronDownIcon,
   CircleCheckIcon,
   CircleDotIcon,
   PlusIcon,
+  SearchIcon,
   TimerIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -13,10 +14,12 @@ import { toast } from "sonner";
 import PageHeader from "@/components/page-header";
 import ShiftSelect from "@/components/shift-select";
 import WorkOrderDialog from "@/components/dashboard/work-order-dialog";
+import UrlFilterSync from "@/components/url-filter-sync";
 import { useAuth } from "@/components/auth-provider";
 import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -78,6 +81,17 @@ export default function MaintenancePage() {
   const canCreateOrder = can(user?.role, "work_order:create");
   const canUpdateOrder = can(user?.role, "work_order:update");
   const workOrders = state.workOrders;
+  const [query, setQuery] = useState("");
+
+  const filteredOrders = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return workOrders;
+    return workOrders.filter((order) =>
+      `${order.id} ${order.unitId} ${order.issue} ${order.assignedTo} ${order.priority} ${order.status}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [workOrders, query]);
 
   const counts = {
     open: workOrders.filter((order) => order.status === "Open").length,
@@ -133,6 +147,7 @@ export default function MaintenancePage() {
       >
         <ShiftSelect />
       </PageHeader>
+      <UrlFilterSync param="q" onApply={setQuery} />
 
       <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8">
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6">
@@ -243,16 +258,47 @@ export default function MaintenancePage() {
               <CardTitle className="text-base">Active work orders</CardTitle>
               <CardDescription>
                 Change status from the dropdown. Created work orders appear in
-                Fleet &amp; Units and in the dashboard Maintenance tab.
+                Fleet &amp; Units, the Action Center, the handover watchlist and
+                the audit log.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                <div className="relative w-full sm:max-w-sm">
+                  <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search ID, unit, issue, status or assignee…"
+                    aria-label="Filter work orders"
+                    className="h-8 pl-8 text-xs"
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {query.trim()
+                    ? `${filteredOrders.length} of ${workOrders.length} shown`
+                    : `${workOrders.length} work orders`}
+                </p>
+              </div>
               {workOrders.length === 0 ? (
                 <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
                   No work orders yet. Create one above.
                 </p>
+              ) : filteredOrders.length === 0 ? (
+                <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  <p>No work orders match “{query.trim()}”.</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => setQuery("")}
+                  >
+                    Clear filter
+                  </Button>
+                </div>
               ) : (
-                workOrders.map((order) => {
+                filteredOrders.map((order) => {
                   const meta = WO_STATUS_META[order.status];
                   const StatusIcon = meta.icon;
                   return (
