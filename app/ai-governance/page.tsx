@@ -119,7 +119,7 @@ const CONTROLS = [
     icon: FlaskConicalIcon,
     title: "Deterministic evaluation",
     detail:
-      "A 28-case eval suite checks intent routing, evidence answers, governance references and refusal/action guards. Runs are executed live on read and stored in ai_eval_runs only by a Manager with ai:evaluate permission.",
+      "A 31-case eval suite checks intent routing, evidence answers, predictive-maintenance priority, hauling recovery, governance references and refusal/action guards. Runs are executed live on read and stored in ai_eval_runs only by a Manager with ai:evaluate permission.",
   },
   {
     icon: UserCheckIcon,
