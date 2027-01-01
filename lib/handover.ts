@@ -34,6 +34,7 @@ export interface ShiftHandover {
   acknowledgedAt: string | null;
   supersedesId: string | null;
   createdAt: string;
+  snapshot: HandoverReport | null;
 }
 
 export interface ShiftHandoverHeadline {
