@@ -20,6 +20,7 @@ import {
   SparklesIcon,
   TruckIcon,
   WorkflowIcon,
+  WeightIcon,
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -67,6 +68,7 @@ const MAIN_NAV: NavItem[] = [
   { title: "Hauling Trips", href: "/trips", icon: RouteIcon },
   { title: "Port & Barge", href: "/port", icon: ShipIcon },
   { title: "Stockpile & Quality", href: "/stockpile", icon: LayersIcon },
+  { title: "Weighbridge Tickets", href: "/weighbridge", icon: WeightIcon },
   { title: "Fuel & Cost", href: "/fuel", icon: FuelIcon },
   {
     title: "Equipment Maintenance",

@@ -356,6 +356,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/weighbridge": {
+    title: "Weighbridge Tickets tour",
+    steps: [
+      {
+        id: "register",
+        label: "Read the ticket register",
+        detail:
+          "Summary cards show tickets in the register, net tonnes ticketed, the port weighed snapshot and import batch count. The seeded demo batch has 72 tickets (3,895 MT net) that tie exactly to port_metrics.weighed_mt_today; the port variance against crushed (3,840 MT) is +55 MT (+1.43%), inside the illustrative ±1.5% tolerance. No live weighbridge hardware feed is connected.",
+      },
+      {
+        id: "table",
+        label: "Filter and page through tickets",
+        detail:
+          "Search by ticket number, truck or route; filter by shift (day/night) and source (import/manual). Newest first, 10 per page. Each row shows ticket number, WITA weighing time, truck, route/destination, gross, tare, computed net and source badge.",
+      },
+      {
+        id: "import",
+        label: "Import a CSV batch atomically",
+        detail:
+          "Import CSV requires Ops Planner or Manager (port:update). Upload a file or paste rows using the required headers; the browser parses and previews rows with ready/error status before anything is written. Limits: max 500 rows, dump-truck units DT-###, 10–150 MT gross, 5–50 MT tare, 1–120 MT net, destinations Jetty stockpile / ROM stockpile / Barge loading, WITA timestamps or ISO with zone, unique ticket_no. Server re-validates and rejects the whole batch on any invalid or duplicate ticket. A successful import writes weighbridge_import_batches + weighbridge_tickets + audit_log in one transaction.",
+      },
+      {
+        id: "manual",
+        label: "Log one manual ticket",
+        detail:
+          "Log ticket requires trip:create (Field Supervisor, Ops Planner or Manager). It computes net = gross − tare live, validates the same rules, rejects duplicate ticket numbers, inserts one manual ticket with its own audit_log row, and refreshes the register and batch counts.",
+      },
+    ],
+  },
   "/actions": {
     title: "Action Center tour",
     steps: [

@@ -65,6 +65,24 @@ function daysAgo(days: number, hours = 0): Date {
   return new Date(Date.now() - days * DAY_MS - hours * 3_600_000);
 }
 
+function witaDateParts(date = new Date()): { isoDate: string; compact: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Makassar",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const pick = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  const year = pick("year");
+  const month = pick("month");
+  const day = pick("day");
+  return {
+    isoDate: `${year}-${month}-${day}`,
+    compact: `${year.slice(-2)}${month}${day}`,
+  };
+}
+
 function round(value: number, digits = 2): number {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
@@ -641,6 +659,7 @@ export async function seedDatabase(pool: Pool): Promise<void> {
         field_check_items, field_checks, work_orders, attachments, fuel_issues,
         trips, shift_units, daily_kpis, barge_shipments, port_metrics,
         stockpile_movements, coal_quality_samples,
+        weighbridge_tickets, weighbridge_import_batches,
         ai_events, ai_eval_runs, audit_log, ops_actions, fuel_prices, shifts, users
        RESTART IDENTITY CASCADE`
     );
@@ -806,6 +825,78 @@ export async function seedDatabase(pool: Pool): Promise<void> {
         (id, stockpile_mt, crushed_mt_today, weighed_mt_today, barge_loaded_mt_today, quality_gar, moisture_pct, ash_pct, sulphur_pct, draft_survey_variance_pct)
        VALUES (1, 12480, 3840, 3895, 7800, 4210, 28.2, 5.1, 0.74, 0.42)`
     );
+
+    // Weighbridge register: 72 day-shift tickets in one seeded demo import
+    // batch, whose net tonnes sum exactly to port_metrics.weighed_mt_today
+    // (3,895 MT) so the weighbridge reconciliation card ties out.
+    const { isoDate: wbDate } = witaDateParts();
+    const wbPlannerId =
+      DEMO_USERS.find((user) => user.role === "ops_planner")?.id ?? null;
+    const wbNets = Array.from({ length: 72 }, (_, index) =>
+      round(54.1 + (((index * 13) % 23) - 11) * 0.09, 2)
+    );
+    const wbNetsBefore = round(
+      wbNets.reduce((sum, value) => sum + value, 0),
+      2
+    );
+    wbNets[wbNets.length - 1] = round(
+      wbNets[wbNets.length - 1] + (3895 - wbNetsBefore),
+      2
+    );
+    const wbTares = [23.4, 22.8, 24.1, 21.9, 23.0, 22.5, 24.4];
+    const wbTrucks = ["DT-101", "DT-102", "DT-104", "DT-105", "DT-108", "DT-109"];
+    const wbBatchResult = await client.query<{ id: string }>(
+      `INSERT INTO weighbridge_import_batches
+        (filename, row_count, total_net_mt, created_by)
+       VALUES ($1, 72, 3895, $2)
+       RETURNING id`,
+      [`demo-weighbridge-${wbDate}.csv`, wbPlannerId]
+    );
+    const wbBatchId = wbBatchResult.rows[0]?.id;
+    if (!wbBatchId) throw new Error("Failed to seed weighbridge import batch");
+    const witaHour = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Makassar",
+      hour: "2-digit",
+      hourCycle: "h23",
+    });
+    let wbSeededNet = 0;
+    const wbRegisterEndMs = Date.now() - 10 * 60_000;
+    for (let index = 0; index < wbNets.length; index += 1) {
+      const netMT = wbNets[index];
+      const tareMT = wbTares[index % wbTares.length];
+      const grossMT = round(netMT + tareMT, 2);
+      wbSeededNet = round(wbSeededNet + netMT, 2);
+      const occurredDate = new Date(
+        wbRegisterEndMs - (wbNets.length - 1 - index) * 10 * 60_000
+      );
+      const localHour = Number(witaHour.format(occurredDate));
+      const shiftId = localHour >= 6 && localHour < 18 ? "day" : "night";
+      const occurredParts = witaDateParts(occurredDate);
+      const ticketNo = `WB-${occurredParts.compact}-${String(index + 1).padStart(3, "0")}`;
+      await client.query(
+        `INSERT INTO weighbridge_tickets
+          (ticket_no, occurred_at, shift_id, unit_id, route, destination,
+           gross_mt, tare_mt, net_mt, source, import_batch_id, created_by)
+         VALUES ($1, $2, $3, $4, $5, 'Jetty stockpile', $6, $7, $8, 'import', $9, $10)`,
+        [
+          ticketNo,
+          occurredDate,
+          shiftId,
+          wbTrucks[index % wbTrucks.length],
+          "ROM Stockpile -> Jetty",
+          grossMT,
+          tareMT,
+          netMT,
+          wbBatchId,
+          wbPlannerId,
+        ]
+      );
+    }
+    if (wbSeededNet !== 3895) {
+      throw new Error(
+        `Weighbridge seed nets sum to ${wbSeededNet}, expected 3895`
+      );
+    }
 
     // Stockpile ledger: opening book balance + seeded receipts/loads/adjustment
     // close at exactly 12,480 MT, matching port_metrics and today's crushed/loaded.
