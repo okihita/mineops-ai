@@ -362,6 +362,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/audit": {
+    title: "Audit Trail tour",
+    steps: [
+      {
+        id: "summary",
+        label: "Read the log summary",
+        detail:
+          "Summary cards show total audit_log rows, events counted for today's WITA date (00:00 WITA to now), distinct actor names and the filtered result count. Actor names and roles are snapshotted at write time; seeds are included and labelled by action category.",
+      },
+      {
+        id: "filters",
+        label: "Filter by search, category and page size",
+        detail:
+          "Search matches actor name, action, entity type or ID, and metadata JSON with literal wildcard escaping. The category select filters by action prefix (dispatch, handover, stockpile, weighbridge, field_check, work_order, ai, auth, demo, fuel, fuel_price, shipment, trip). Active filters appear as badges; page size is 20, 50 or 100.",
+      },
+      {
+        id: "stream",
+        label: "Read events and inspect metadata",
+        detail:
+          "Events are newest first with a friendly action label, raw action code, category badge, actor + role, entity reference and a metadata preview. Details opens the full JSONB metadata plus the UTC ISO and WITA timestamps in a scrollable dialog. Times render in WITA (UTC+8).",
+      },
+      {
+        id: "export",
+        label: "Export filtered CSV (read-only)",
+        detail:
+          "Export CSV downloads up to 1,000 filtered rows with id, timestamps, actor, action, category, entity and metadata columns; cells with quotes, commas or newlines are escaped. This viewer never updates or deletes audit_log and needs no special role beyond sign-in.",
+      },
+    ],
+  },
   "/dispatch": {
     title: "Dispatch Board tour",
     steps: [
