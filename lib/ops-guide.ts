@@ -121,6 +121,12 @@ const GUIDES: Record<string, GuidePlan> = {
           "Active barges accrue USD demurrage; the summary exposes the total and flags a draft survey variance above 0.5%.",
       },
       {
+        id: "create",
+        label: "Register a new barge laycan",
+        detail:
+          "Add barge (Ops Planner / Manager · port:update) registers a manual barge shipment: barge and tug names (active barge names unique), jetty, anchorage destination, coal volume 1,000–15,000 MT, GAR 2,000–6,500 kcal/kg whole number, moisture 5–45%, ash 1–25%, sulphur 0.05–3% with at most two decimals, laycan start/end within 30 days and optional remarks. The next BGE-#### id is reserved under a table lock; new barges start in Loading with $0 demurrage, preview the four illustrative quality specs live, and write barge_shipments + audit_log (shipment.created) in one transaction. Field Supervisor sees the button disabled and would get 403.",
+      },
+      {
         id: "advance",
         label: "Advance a barge one workflow step",
         detail:
