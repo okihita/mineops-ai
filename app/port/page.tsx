@@ -271,7 +271,7 @@ export default function PortPage() {
                     ],
                     ["Draft survey variance", `${metrics.draftSurveyVariancePct}%`],
                     [
-                      "Quality (ADB)",
+                      "Quality (GAR)",
                       `${metrics.qualityGAR} GAR`,
                     ],
                   ].map(([label, value]) => (
