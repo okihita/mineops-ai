@@ -5,7 +5,10 @@ import {
   type HandoverStatus,
   type ShiftHandover,
 } from "@/lib/handover";
-import { buildHandoverReport } from "@/lib/reporting";
+import {
+  buildHandoverReport,
+  type HandoverReport,
+} from "@/lib/reporting";
 import { query } from "./client";
 import { buildOpsState } from "./ops-state";
 
@@ -30,6 +33,7 @@ interface ShiftHandoverRow {
   acknowledged_at: Date | string | null;
   supersedes_id: string | null;
   created_at: Date | string;
+  snapshot: unknown;
 }
 
 function toIso(value: Date | string): string {
@@ -76,6 +80,10 @@ function mapShiftHandover(row: ShiftHandoverRow): ShiftHandover {
     acknowledgedAt: toIsoOrNull(row.acknowledged_at),
     supersedesId: row.supersedes_id ? String(row.supersedes_id) : null,
     createdAt: toIso(row.created_at),
+    snapshot:
+      row.snapshot && typeof row.snapshot === "object"
+        ? (row.snapshot as HandoverReport)
+        : null,
   };
 }
 
@@ -88,7 +96,7 @@ export async function listShiftHandovers(
             h.attainment_pct, h.gap_mt, h.risk_count, h.open_action_count,
             h.prepared_note, h.prepared_by, p.name AS prepared_by_name,
             h.prepared_at, h.acknowledged_by, a.name AS acknowledged_by_name,
-            h.acknowledged_note, h.acknowledged_at, h.supersedes_id, h.created_at
+            h.acknowledged_note, h.acknowledged_at, h.supersedes_id, h.created_at, h.snapshot
        FROM shift_handovers h
        LEFT JOIN users p ON p.id = h.prepared_by
        LEFT JOIN users a ON a.id = h.acknowledged_by
