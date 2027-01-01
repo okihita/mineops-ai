@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2Icon,
   CircleAlertIcon,
+  DownloadIcon,
   Loader2Icon,
   RefreshCwIcon,
   ScaleIcon,
   ShieldCheckIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import PageHeader from "@/components/page-header";
 import { AdjustmentDialog } from "@/components/stockpile/adjustment-dialog";
@@ -38,6 +40,8 @@ import {
 import {
   STOCKPILE_WINDOWS,
   assessCoalQuality,
+  formatQualitySamplesCsv,
+  formatStockpileMovementsCsv,
   type QualitySpecResult,
   type StockpileMovementType,
   type StockpileSnapshot,
@@ -202,6 +206,41 @@ export default function StockpilePage() {
   const latestSample = snapshot?.latestQuality.sample ?? null;
   const specs = snapshot?.specs;
   const tolerances = snapshot?.tolerances;
+
+  function downloadCsv(
+    filename: string,
+    content: string,
+    description: string
+  ): void {
+    const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    toast.success("CSV exported", { description });
+  }
+
+  function exportLedgerCsv(): void {
+    if (!snapshot || ledgerNewestFirst.length === 0) return;
+    downloadCsv(
+      `mineops-stockpile-ledger-${snapshot.windowDays}d.csv`,
+      formatStockpileMovementsCsv(ledgerNewestFirst),
+      `${ledgerNewestFirst.length} movements · newest first · ${snapshot.windowDays}-day window`
+    );
+  }
+
+  function exportSamplesCsv(): void {
+    if (!snapshot || qualitySamples.length === 0) return;
+    downloadCsv(
+      `mineops-quality-samples-${snapshot.windowDays}d.csv`,
+      formatQualitySamplesCsv(qualitySamples),
+      `${qualitySamples.length} coal quality samples · includes 4-spec compliance flags · ${snapshot.windowDays}-day window`
+    );
+  }
 
   return (
     <>
@@ -495,9 +534,23 @@ export default function StockpilePage() {
                             {snapshot.windowDays} days
                           </CardDescription>
                         </div>
-                        <Badge variant="outline" className="text-[10px]">
-                          Ledger · {snapshot.windowDays} days
-                        </Badge>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Badge variant="outline" className="text-[10px]">
+                            Ledger · {snapshot.windowDays} days
+                          </Badge>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={exportLedgerCsv}
+                            disabled={ledgerNewestFirst.length === 0}
+                            className="gap-1.5 text-[11px]"
+                            title="Download the ledger window as CSV with signed tonnes and running balance"
+                          >
+                            <DownloadIcon className="size-3.5" />
+                            Export CSV
+                          </Button>
+                        </div>
                       </div>
                     </CardHeader>
                     <CardContent className="p-0">
@@ -819,10 +872,24 @@ export default function StockpilePage() {
                           coal_quality_samples
                         </CardDescription>
                       </div>
-                      <Badge variant="outline" className="text-[10px]">
-                        {snapshot.qualityBreachCount} breach
-                        {snapshot.qualityBreachCount === 1 ? "" : "es"} in window
-                      </Badge>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Badge variant="outline" className="text-[10px]">
+                          {snapshot.qualityBreachCount} breach
+                          {snapshot.qualityBreachCount === 1 ? "" : "es"} in window
+                        </Badge>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={exportSamplesCsv}
+                          disabled={qualitySamples.length === 0}
+                          className="gap-1.5 text-[11px]"
+                          title="Download coal quality samples with GAR/moisture/ash/sulphur and spec pass counts"
+                        >
+                          <DownloadIcon className="size-3.5" />
+                          Export CSV
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent className="p-0">
