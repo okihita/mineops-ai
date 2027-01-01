@@ -11,6 +11,7 @@ import {
 } from "@/components/assistant/assistant-provider";
 import { AuthProvider, useAuth } from "@/components/auth-provider";
 import { OpsProvider } from "@/components/ops-provider";
+import PwaRegister from "@/components/pwa-register";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -71,6 +72,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   return (
     <AuthProvider>
+      <PwaRegister />
       {pathname === "/login" ? (
         <>
           {children}

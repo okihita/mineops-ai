@@ -4,6 +4,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import ThemeToggle from "@/components/theme-toggle";
 import AssistantTrigger from "@/components/assistant/assistant-trigger";
+import ConnectivityStatus from "@/components/connectivity-status";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -53,6 +54,7 @@ export default function PageHeader({
         </BreadcrumbList>
       </Breadcrumb>
       <div className="ml-auto flex flex-wrap items-center gap-2">
+        <ConnectivityStatus />
         {children}
         <AssistantTrigger />
         <ThemeToggle />

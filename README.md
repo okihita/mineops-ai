@@ -27,10 +27,10 @@ Nusantara.
 |---|---|
 | Full-stack delivery | Next.js 16 + React 19 + TypeScript, 21 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
 | Mining domain | Shift dashboard (MT vs target, active fleet, L/MT vs flag limit, cycle time), hauling ledger, fuel variance & cost, P2H pre-start checks with photo evidence, work-order queue + preventive schedule, port stockpile / quality / laycan / demurrage, staged barge workflow, pit-to-barge reference |
-| AI Management | **Ops Intelligence** explainable predictive-maintenance scoring + hauling/production recovery simulator + model card, Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 31-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
+| AI Management | **Ops Intelligence** explainable predictive-maintenance scoring + hauling/production recovery simulator + model card, Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 32-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
 | Auth, RBAC & security | Signed HTTP-only JWT sessions, server-side page gate (`proxy.ts`), 3 field roles with permission matrix enforced in every write route, rate-limited demo reset, security headers, image MIME/size validation |
-| Evidence & UX | Mobile-first P2H check dialog, camera capture + client-side image compression, required photo per failed item, automatic work order with safety-critical priority, authenticated attachment endpoint, light/dark theme, docked assistant on desktop + sheet/mobile |
-| Testing & DevOps | 44 unit tests (Vitest) across RBAC, KPI engine, P2H templates, Ops Intelligence, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
+| Evidence & UX | Installable **PWA** (manifest, icons, service worker app shell + offline fallback), mobile-first P2H dialog with camera capture and client-side compression, **IndexedDB offline P2H queue** with automatic reconnect sync, Web Locks cross-tab serialization and `clientRequestId` idempotency, required photo per failed item, automatic work order with safety-critical priority, authenticated attachment endpoint, light/dark theme, docked assistant on desktop + sheet/mobile |
+| Testing & DevOps | 50 unit tests (Vitest) across RBAC, KPI engine, P2H templates, Ops Intelligence, offline queue idempotency, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
 
 ## Architecture
 
@@ -65,6 +65,18 @@ flowchart LR
   using the pure `lib/ops-intelligence.ts` baseline; `POST /api/intelligence`
   records the assessment in `ai_events`. The page shows every driver, weight,
   limitation and the model card — no trained ML model is claimed.
+- **PWA & offline field capture:** `app/manifest.ts` + icons make the app
+  installable; `public/sw.js` precaches static assets, bypasses HTTP cache on
+  navigations and serves `public/offline.html` when the network is unavailable
+  (API responses are never cached). If a P2H save happens offline or the fetch
+  fails at the network layer, `lib/offline-queue.ts` stores the record, note and
+  compressed photo in IndexedDB (`mineops-offline`); the queued banner on
+  `/field-checks` and header chip show status. On reconnect it posts the exact
+  multipart payload automatically, serialized across tabs with Web Locks. The
+  server enforces idempotency with `field_checks.client_request_id` (migration
+  `0002_offline_capture.sql`, partial unique index): retries return the existing
+  check/WO instead of duplicating them. The PWA card in `/settings` shows install
+  state and browser/install instructions.
 
 ## Demo Access & RBAC
 
@@ -91,7 +103,7 @@ Permissions are defined once in `lib/rbac.ts`: `trip:create`,
 |---|---|
 | `/login` | One-click demo personas with role descriptions; session refresh |
 | `/` | Shift Dashboard: KPI strip, Operations Intelligence snapshot, 6 workspace cards (Field Checks, Fleet, Trips, Port, Fuel, Maintenance), AI Shift Analyst |
-| `/field-checks` | P2H pre-start inspections: summary counts, evidence cards with photos, verify → close workflow, auto-raised work orders. **New field check** opens a mobile-first dialog that adapts the checklist to Dump Truck / Excavator / Dozer; failed items require a note + photo |
+| `/field-checks` | P2H pre-start inspections: summary counts, queued offline banner (sync/discard), evidence cards with photos, verify → close workflow, auto-raised work orders. **New field check** opens a mobile-first dialog that adapts the checklist to Dump Truck / Excavator / Dozer; failed items require a note + photo; saves are queued in IndexedDB when offline |
 | `/fleet` | Search/filter roster, unit detail sheet with fuel variance, service hours, recent trips, field checks and work orders |
 | `/trips` | Hauling ledger (10/page, filters, CSV, manual trip logging at the top, per-trip diesel price snapshot for cost) |
 | `/port` | Jetty control room: stockpile/crushed/weighed/loaded MT, product quality (GAR, TM, ash, sulphur), draft-survey variance warning, barge queue with laycan + demurrage, one-step-at-a-time status workflow |
@@ -99,8 +111,8 @@ Permissions are defined once in `lib/rbac.ts`: `trip:create`,
 | `/maintenance` | Work-order queue (create, status transitions) and preventive schedule sorted by engine hours |
 | `/intelligence` | **Ops Intelligence:** explainable predictive-maintenance risk scores with driver weights, route efficiency + fuel variance, what-if recovery simulator (idle → MT, fuel excess → Rp), ranked optimization playbook, AI ops brief (copy / log to `ai_events`), model card and honest limitations |
 | `/ops-workflow` | Pit-to-barge reference with two Mermaid diagrams, stage cards, support lanes and KPI triggers |
-| `/ai-governance` | **Manager-only:** AI telemetry stats, active governance controls, live 31-case eval suite, saved runs, recent AI events with thumbs feedback |
-| `/settings` | Diesel price benchmark (Manager-only write), appearance, dataset stats and guarded demo reset (Manager-only, 10 s rate limit) |
+| `/ai-governance` | **Manager-only:** AI telemetry stats, active governance controls, live 32-case eval suite, saved runs, recent AI events with thumbs feedback |
+| `/settings` | Diesel price benchmark (Manager-only write), appearance, **Field-ready PWA card** (install state, offline queue count, install guidance), dataset stats and guarded demo reset (Manager-only, 10 s rate limit) |
 
 Tanya Ops is docked on the right at ≥1280 px, collapses to a rail, and becomes
 an overlay/sheet on smaller screens (`⌘J` / `Ctrl+J`). It answers from the
@@ -113,8 +125,10 @@ actions and a **Panduan** tour per page.
 `fuel_issues`, `work_orders`, `field_checks`, `field_check_items`, `audit_log`,
 `daily_kpis`, `barge_shipments`, `port_metrics`, `ai_events`, `ai_eval_runs`.
 
-Schema and demo seed live in `db/migrations/0001_init.sql` and
-`scripts/seed.ts` / `lib/db/seed.ts`. Highlights:
+Schema, migrations and demo seed live in `db/migrations/0001_init.sql`,
+`db/migrations/0002_offline_capture.sql`, and `scripts/seed.ts` /
+`lib/db/seed.ts`. `0002` adds `field_checks.client_request_id` with a partial
+unique index for offline-sync idempotency. Highlights:
 
 - Diesel price is append-only: `fuel_prices` rows have `effective_from`; trips
   and fuel issues keep their own `diesel_price_idr` snapshot so historical cost
@@ -142,7 +156,7 @@ Schema and demo seed live in `db/migrations/0001_init.sql` and
   `AI_LLM_ENABLED=true` **and** `GEMINI_API_KEY` are both set server-side;
   token usage and estimated USD cost are logged and failures fall back to the
   local engine. Neither variable is configured for this demo.
-- **Evaluation:** `lib/ai-eval.ts` defines 31 deterministic cases covering
+- **Evaluation:** `lib/ai-eval.ts` defines 32 deterministic cases covering
   routing, answers, P2H evidence, port/barge answers, predictive-maintenance
   priority, hauling recovery, governance reference and scope/action refusals.
   `GET /api/ai/evals` runs them live; `POST /api/ai/evals` (Manager-only
@@ -158,13 +172,14 @@ Schema and demo seed live in `db/migrations/0001_init.sql` and
 ## Testing & CI
 
 ```bash
-npm run check    # tsc --noEmit + eslint + 44 Vitest tests + 31/31 AI eval
+npm run check    # tsc --noEmit + eslint + 50 Vitest tests + 32/32 AI eval
 npm run verify   # check + production build
 ```
 
-- 6 test files / 44 tests: RBAC matrix, KPI engine, P2H checklist templates,
-  Ops Intelligence risk/recovery model, assistant parsing/answer/guards, AI
-  eval suite invariants.
+- 7 test files / 50 tests: RBAC matrix, KPI engine, P2H checklist templates,
+  Offline queue record/FormData/idempotency/network classification, offline assistant answer, Ops
+  Intelligence risk/recovery model, assistant parsing/answer/guards, AI eval
+  suite invariants.
 - `.github/workflows/ci.yml` runs install → typecheck → lint → tests →
   `eval:ai` → `next build` on pushes/PRs to `develop` and `main`.
 - Production build is verified with no env files present; API routes are
@@ -222,6 +237,10 @@ used by migration/seed scripts; the app uses pooled `DATABASE_URL`.
   off. Human review remains mandatory for evidence verification and work orders.
   Ops Intelligence is an explainable expert-weighted baseline, not a trained ML
   model — no claim of calibrated failure probabilities.
+- **Mobile/PWA:** installable PWA with an offline `/field-checks` queue and
+  offline fallback page; it is still not a native App Store/Play app. Queued
+  evidence is device-local to that browser until synced (and requires a signed
+  session); the service worker caches only static assets, never API responses.
 - **Not yet built:** Docker/self-hosting image, Playwright browser E2E, PDF
   weighbridge/barge ticket ingestion and a trained predictive-maintenance model
   (the `/intelligence` model card documents the data and evaluation path).

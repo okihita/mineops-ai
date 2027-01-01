@@ -239,6 +239,22 @@ describe("answerOpsQuestion", () => {
     );
   });
 
+  it("explains offline P2H capture queueing without claiming live device state", () => {
+    const offline = ask("What happens if the signal drops during a P2H?", "/field-checks");
+    expect(offline.intent).toBe("offline_capture");
+    expect(offline.answer).toContain("IndexedDB");
+    expect(offline.answer).toContain("clientRequestId");
+    expect(offline.answer).toContain("Web Locks");
+    expect(offline.answer).toContain("API responses are never cached");
+    expect(offline.actions.map((action) => action.href)).toEqual(
+      expect.arrayContaining(["/field-checks", "/settings"])
+    );
+    expect(suggestionsForRoute("/field-checks")).toContain(
+      "What happens if signal drops during a P2H?"
+    );
+    expect(intentLabel("offline_capture")).toBe("Offline capture");
+  });
+
   it("matches workflow questions before port keywords like barge", () => {
     const workflow = ask("Explain the pit-to-barge workflow", "/ops-workflow");
     expect(workflow.intent).toBe("workflow");

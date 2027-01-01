@@ -202,6 +202,12 @@ const GUIDES: Record<string, GuidePlan> = {
           "Keep the checkbox ticked to create a Workshop Queue work order automatically; safety-critical failures get High priority.",
       },
       {
+        id: "offline",
+        label: "Capture with no signal",
+        detail:
+          "If signal drops while saving, the P2H check and compressed photo queue in this browser's IndexedDB; they sync automatically when signal returns, with retries deduplicated by clientRequestId.",
+      },
+      {
         id: "verify",
         label: "Verify and close the check",
         detail:
@@ -253,7 +259,7 @@ const GUIDES: Record<string, GuidePlan> = {
         id: "eval",
         label: "Run the deterministic evaluation",
         detail:
-          "The 31-case suite runs live; Manager-only 'Run evaluation & save' persists pass rate and case results into ai_eval_runs.",
+          "The 32-case suite runs live; Manager-only 'Run evaluation & save' persists pass rate and case results into ai_eval_runs.",
       },
       {
         id: "feedback",
@@ -304,6 +310,12 @@ const GUIDES: Record<string, GuidePlan> = {
         id: "theme",
         label: "Switch appearance",
         detail: "Light is the default; the choice persists in this browser.",
+      },
+      {
+        id: "pwa",
+        label: "Install the field-ready PWA",
+        detail:
+          "The Field-ready PWA card shows install state and queued offline checks. Queued P2H evidence lives in this device's IndexedDB and syncs on reconnect.",
       },
       {
         id: "dataset",

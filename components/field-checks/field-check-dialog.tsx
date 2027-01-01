@@ -80,7 +80,7 @@ export default function FieldCheckDialog({
   units: FleetUnit[];
   inspectorName: string;
   trigger: ReactNode;
-  onCreate: (input: NewFieldCheckInput) => Promise<void> | void;
+  onCreate: (input: NewFieldCheckInput) => Promise<{ queued?: boolean } | void> | void;
 }) {
   const [open, setOpen] = useState(false);
   const [unitId, setUnitId] = useState("");
@@ -231,7 +231,7 @@ export default function FieldCheckDialog({
 
     setSubmitting(true);
     try {
-      await onCreate({
+      const result = await onCreate({
         unitId: selectedUnit.id,
         notes: notes.trim(),
         createWorkOrder,
@@ -245,11 +245,17 @@ export default function FieldCheckDialog({
           };
         }),
       });
-      toast.success("Field check recorded", {
-        description: `${selectedUnit.id} · ${failed.length} failed item${failed.length === 1 ? "" : "s"}${
-          failed.length > 0 && createWorkOrder ? " · work order raised" : ""
-        }`,
-      });
+      if (result && typeof result === "object" && result.queued) {
+        toast.success("Saved offline — queued for sync", {
+          description: `${selectedUnit.id} · ${failed.length} failed item${failed.length === 1 ? "" : "s"} · kept on this device until signal returns`,
+        });
+      } else {
+        toast.success("Field check recorded", {
+          description: `${selectedUnit.id} · ${failed.length} failed item${failed.length === 1 ? "" : "s"}${
+            failed.length > 0 && createWorkOrder ? " · work order raised" : ""
+          }`,
+        });
+      }
       setOpen(false);
     } catch (error) {
       toast.error("Field check not saved", {
