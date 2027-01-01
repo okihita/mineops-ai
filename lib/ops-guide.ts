@@ -327,6 +327,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/actions": {
+    title: "Action Center tour",
+    steps: [
+      {
+        id: "derive",
+        label: "Read the derived exceptions",
+        detail:
+          "Every exception is recomputed on load from the live shift units, Ops Intelligence baseline drivers, open P2H evidence, shipment demurrage and port survey variance. Severity is sorted Critical, High, Watch; nothing is auto-written.",
+      },
+      {
+        id: "filters",
+        label: "Filter by severity and status",
+        detail:
+          "Severity chips isolate Critical, High or Watch; Status switches between Active (open + acknowledged), Resolved and All. The summary cards count active, open, in-progress and resolved actions on the selected shift.",
+      },
+      {
+        id: "followup",
+        label: "Acknowledge, assign and resolve",
+        detail:
+          "Open Review & act for evidence and the recommended next step. Acknowledge takes ownership and records it; Assign picks one of the three demo users; Resolve requires a note of at least four characters; Reopen returns an action to the queue. Permissions follow the domain (e.g. Maintenance needs Planner/Manager).",
+      },
+      {
+        id: "boundary",
+        label: "Know what resolving does not do",
+        detail:
+          "Resolving records the human follow-up and keeps the audit trail; it never changes KPIs, P2H checks or work orders, so the underlying live signal continues to show where it belongs.",
+      },
+    ],
+  },
   "/settings": {
     title: "Settings tour",
     steps: [

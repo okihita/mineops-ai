@@ -8,6 +8,7 @@ import {
   FileBarChartIcon,
   FuelIcon,
   LayoutDashboard,
+  ListChecksIcon,
   LogOutIcon,
   MessageSquareTextIcon,
   Pickaxe,
@@ -70,6 +71,11 @@ const MAIN_NAV: NavItem[] = [
     href: "/maintenance",
     icon: WrenchIcon,
     badge: "openWorkOrders",
+  },
+  {
+    title: "Action Center",
+    href: "/actions",
+    icon: ListChecksIcon,
   },
   {
     title: "Ops Intelligence",

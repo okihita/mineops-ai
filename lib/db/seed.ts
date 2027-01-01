@@ -636,7 +636,7 @@ export async function seedDatabase(pool: Pool): Promise<void> {
       `TRUNCATE TABLE
         field_check_items, field_checks, work_orders, attachments, fuel_issues,
         trips, shift_units, daily_kpis, barge_shipments, port_metrics,
-        ai_events, ai_eval_runs, audit_log, fuel_prices, shifts, users
+        ai_events, ai_eval_runs, audit_log, ops_actions, fuel_prices, shifts, users
        RESTART IDENTITY CASCADE`
     );
 
