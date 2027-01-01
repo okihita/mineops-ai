@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { RotateCcwIcon, SaveIcon, ShieldAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/page-header";
+import PwaInstallCard from "@/components/pwa-install-card";
 import { useAuth } from "@/components/auth-provider";
 import { useOps } from "@/components/ops-provider";
 import { Button } from "@/components/ui/button";
@@ -224,6 +225,10 @@ export default function SettingsPage() {
                 </p>
               </CardContent>
             </Card>
+
+            <div className="lg:col-span-2">
+              <PwaInstallCard />
+            </div>
           </div>
 
           <Card>

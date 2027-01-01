@@ -118,6 +118,7 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
         "Which field checks are open?",
         "What failed on the latest P2H?",
         "Summarize photo evidence status",
+        "What happens if signal drops during a P2H?",
       ];
     case "/fleet":
       return [
@@ -436,7 +437,42 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
     };
   }
 
-  // 3. Field checks (P2H) evidence
+  // 3. Offline P2H capture (PWA queue) — matched before field-check keywords
+  // so "signal drops during a P2H" explains the queue rather than the checks.
+  if (
+    has(
+      "offline",
+      "no signal",
+      "poor signal",
+      "without signal",
+      "signal drops",
+      "signal returns",
+      "pwa",
+      "service worker",
+      "install app",
+      "add to home screen",
+      "home screen",
+      "tanpa sinyal",
+      "queued field check"
+    )
+  ) {
+    return {
+      intent: "offline_capture",
+      answer:
+        "Offline field capture · PWA + IndexedDB queue:\n\n" +
+        "• MineOps AI is installable as a PWA with a service worker app shell and a dedicated offline page; API responses are never cached.\n" +
+        "• If signal drops while saving a P2H check, the check, note and compressed photo are stored in this browser's IndexedDB queue. The page shows a queued banner and the header shows Offline · 1 queued.\n" +
+        "• Queued checks sync automatically when the connection returns. Sync is serialized across tabs with Web Locks, and the server deduplicates retries using clientRequestId (field_checks.client_request_id unique index), so one check and its work order are created at most once.\n" +
+        "• Queued evidence stays on this device until synced and still requires a signed session. Open Field Checks to view the queue, or Settings → Field-ready PWA to install and see queue status.",
+      scopeLabel: "Offline field capture · PWA queue",
+      actions: [
+        { label: "Open Field Checks", href: "/field-checks" },
+        { label: "Open Settings", href: "/settings" },
+      ],
+    };
+  }
+
+  // 3b. Field checks (P2H) evidence
   if (has("field check", "field checks", "p2h", "pre-start", "pre start", "photo evidence")) {
     const checks = snapshot.fieldChecks ?? [];
     const open = checks.filter((check) => check.status === "Open").length;
@@ -1051,6 +1087,7 @@ const INTENT_LABELS: Record<string, string> = {
   summary: "Shift summary",
   work_orders: "Work orders",
   field_checks: "Field checks",
+  offline_capture: "Offline capture",
   port: "Port & barge",
   ai_governance: "AI governance",
   trips: "Hauling trips",

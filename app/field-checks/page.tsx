@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CameraIcon,
   ClipboardCheckIcon,
+  CloudUploadIcon,
+  Loader2Icon,
   PlusIcon,
   ShieldAlertIcon,
+  Trash2Icon,
+  WifiOffIcon,
   WrenchIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,8 +28,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { can } from "@/lib/rbac";
+import { checkTypeFor } from "@/lib/field-check-templates";
 import type { FieldCheckStatus } from "@/lib/ops-store";
+import { useOnline } from "@/lib/use-online";
 import { cn } from "@/lib/utils";
 
 const STATUS_BADGE: Record<FieldCheckStatus, string> = {
@@ -51,11 +66,22 @@ function formatDateTime(iso: string): string {
 }
 
 export default function FieldChecksPage() {
-  const { state, shift, units, createFieldCheck, updateFieldCheckStatus } =
-    useOps();
+  const {
+    state,
+    shift,
+    units,
+    createFieldCheck,
+    updateFieldCheckStatus,
+    queuedFieldChecks,
+    syncingQueued,
+    syncQueuedFieldChecks,
+    discardQueuedFieldCheck,
+  } = useOps();
+  const online = useOnline();
   const { user } = useAuth();
   const canCreate = can(user?.role, "field_check:create");
   const canVerify = can(user?.role, "field_check:verify");
+  const [discardTarget, setDiscardTarget] = useState<string | null>(null);
 
   const checks = state.fieldChecks;
   const counts = useMemo(
@@ -105,12 +131,13 @@ export default function FieldChecksPage() {
                   variant="outline"
                   className="border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
                 >
-                  Mobile-first evidence
+                  Mobile-first · offline-ready
                 </Badge>
               </div>
               <p className="text-sm text-muted-foreground">
                 Pre-start inspections by field supervisors · {shift.label} ·
-                failed items require a note and photo before saving.
+                failed items require a note and photo. On poor signal, saved
+                checks queue on this device and sync automatically.
               </p>
             </div>
             {canCreate ? (
@@ -127,6 +154,92 @@ export default function FieldChecksPage() {
               />
             ) : null}
           </div>
+
+          {queuedFieldChecks.length > 0 ? (
+            <Card className="gap-0 border-amber-500/40 bg-amber-500/[0.04] py-0!">
+              <CardHeader className="border-b border-amber-500/20 py-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                      <WifiOffIcon className="size-4 text-amber-800 dark:text-amber-300" />
+                      Queued offline field checks
+                      <Badge
+                        variant="outline"
+                        className="border-amber-500/35 bg-amber-500/10 text-[10px] text-amber-800 dark:text-amber-300"
+                      >
+                        {queuedFieldChecks.length} waiting
+                      </Badge>
+                    </CardTitle>
+                    <CardDescription>
+                      Captured on this device without signal. Queued checks sync
+                      automatically when the connection returns; evidence stays
+                      on this device until synced.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void syncQueuedFieldChecks()}
+                    disabled={syncingQueued || !online}
+                  >
+                    {syncingQueued ? (
+                      <Loader2Icon className="animate-spin" />
+                    ) : (
+                      <CloudUploadIcon />
+                    )}
+                    {syncingQueued
+                      ? "Syncing…"
+                      : online
+                        ? "Sync now"
+                        : "Sync when online"}
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2 py-3">
+                {queuedFieldChecks.map((record) => {
+                  const unit = units.find(
+                    (candidate) => candidate.id === record.unitId
+                  );
+                  const checkType = unit
+                    ? checkTypeFor(unit.type)
+                    : "P2H pre-start check";
+                  return (
+                    <div
+                      key={record.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background/80 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-medium text-foreground">
+                          {record.unitId} · {checkType}
+                          <span className="ml-2 font-normal text-muted-foreground">
+                            {record.failedCount} failed item
+                            {record.failedCount === 1 ? "" : "s"}
+                            {record.createWorkOrder && record.failedCount > 0
+                              ? " · work order on sync"
+                              : ""}
+                          </span>
+                        </p>
+                        <p className="text-muted-foreground">
+                          Queued in {shift.label} · {formatDateTime(record.queuedAt)}{" "}
+                          · stored on this device only
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDiscardTarget(record.id)}
+                        disabled={syncingQueued}
+                      >
+                        <Trash2Icon />
+                        Discard
+                      </Button>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          ) : null}
 
           <section
             aria-label="Field check summary"
@@ -387,6 +500,49 @@ export default function FieldChecksPage() {
           )}
         </div>
       </div>
+
+      <Dialog
+        open={discardTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDiscardTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Discard queued field check?</DialogTitle>
+            <DialogDescription>
+              This removes the unsynced P2H check and its photo evidence from
+              this device. It was never written to the operations database and
+              cannot be recovered.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                Keep check
+              </Button>
+            </DialogClose>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                const target = discardTarget;
+                if (!target) return;
+                setDiscardTarget(null);
+                void discardQueuedFieldCheck(target).then(() => {
+                  toast.success("Queued field check discarded", {
+                    description:
+                      "Removed from this device only; no server record existed.",
+                  });
+                });
+              }}
+            >
+              <Trash2Icon />
+              Discard check
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
