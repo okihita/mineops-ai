@@ -314,10 +314,16 @@ const GUIDES: Record<string, GuidePlan> = {
           "The daily chart compares actual coal MT with target MT, and the fuel chart plots daily L/MT against the 0.66 limit; points above the limit are red.",
       },
       {
-        id: "handover",
-        label: "Prepare the shift handover",
+        id: "signoff",
+        label: "Publish and acknowledge the digital handover",
         detail:
-          "The handover is generated from the live active-shift snapshot: summary line, four tiles, priority actions, maintenance watchlist, outstanding WOs/P2H/shipments, notes and sign-off lines. No writes are made.",
+          "The sign-off card writes shift_handovers and audit_log. Ops Planner or Manager (port:update) publishes a locked snapshot with a priorities note (8–600 characters); publishing a revision supersedes the awaiting Published version until acknowledged. Any role with trip:create can acknowledge as the incoming reviewer, except the preparer — acknowledgement locks the snapshot for the shift and report date and cannot be replaced. The active snapshot is shown once; superseded revisions and earlier dated snapshots stay in Handover history.",
+      },
+      {
+        id: "handover",
+        label: "Prepare the print-ready handover",
+        detail:
+          "The handover sheet is generated from the live active-shift snapshot: summary line, four tiles, priority actions, maintenance watchlist, outstanding WOs/P2H/shipments, notes and signature lines. The sheet itself is read-only; only the digital sign-off card writes records.",
       },
       {
         id: "print",
