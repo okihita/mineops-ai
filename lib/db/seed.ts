@@ -18,6 +18,7 @@ import {
   isSafetyCriticalKey,
 } from "@/lib/field-check-templates";
 import type { UserRole } from "@/lib/rbac";
+import { deriveTargetCycles } from "@/lib/dispatch";
 
 export interface DemoUser {
   id: string;
@@ -660,6 +661,7 @@ export async function seedDatabase(pool: Pool): Promise<void> {
         trips, shift_units, daily_kpis, barge_shipments, port_metrics,
         stockpile_movements, coal_quality_samples,
         weighbridge_tickets, weighbridge_import_batches,
+        dispatch_assignments,
         ai_events, ai_eval_runs, audit_log, ops_actions, fuel_prices, shifts, users
        RESTART IDENTITY CASCADE`
     );
@@ -712,6 +714,106 @@ export async function seedDatabase(pool: Pool): Promise<void> {
           ]
         );
       }
+    }
+
+    // Dispatch seed: assigned lanes per shift; DT-102 is available unassigned
+    // and DT-104 is held for maintenance, so a recommendation can be applied.
+    const dispatchTargets = {
+      day: deriveTargetCycles(
+        SHIFTS.day.targetMT,
+        SHIFTS.day.units.filter(
+          (unit) => unit.type === "Dump Truck" && unit.status !== "Maintenance Due"
+        ).length
+      ),
+      night: deriveTargetCycles(
+        SHIFTS.night.targetMT,
+        SHIFTS.night.units.filter(
+          (unit) => unit.type === "Dump Truck" && unit.status !== "Maintenance Due"
+        ).length
+      ),
+    };
+    const dispatchSeed: Array<{
+      shiftId: "day" | "night";
+      truckUnitId: string;
+      route: string;
+      status: string;
+      cyclesCompleted: number;
+      queuePosition: number;
+    }> = [
+      {
+        shiftId: "day",
+        truckUnitId: "DT-101",
+        route: "Pit A -> ROM Stockpile",
+        status: "Hauling",
+        cyclesCompleted: 10,
+        queuePosition: 1,
+      },
+      {
+        shiftId: "day",
+        truckUnitId: "DT-109",
+        route: "Pit A -> ROM Stockpile",
+        status: "Returning",
+        cyclesCompleted: 11,
+        queuePosition: 2,
+      },
+      {
+        shiftId: "day",
+        truckUnitId: "DT-105",
+        route: "Pit B -> Jetty",
+        status: "Dumping",
+        cyclesCompleted: 8,
+        queuePosition: 1,
+      },
+      {
+        shiftId: "day",
+        truckUnitId: "DT-108",
+        route: "Pit C -> ROM Stockpile",
+        status: "Idle",
+        cyclesCompleted: 5,
+        queuePosition: 1,
+      },
+      {
+        shiftId: "night",
+        truckUnitId: "DT-101",
+        route: "Pit A -> ROM Stockpile",
+        status: "Hauling",
+        cyclesCompleted: 8,
+        queuePosition: 1,
+      },
+      {
+        shiftId: "night",
+        truckUnitId: "DT-109",
+        route: "Pit A -> ROM Stockpile",
+        status: "Returning",
+        cyclesCompleted: 9,
+        queuePosition: 2,
+      },
+      {
+        shiftId: "night",
+        truckUnitId: "DT-105",
+        route: "Pit B -> Jetty",
+        status: "Loading",
+        cyclesCompleted: 7,
+        queuePosition: 1,
+      },
+    ];
+    for (const item of dispatchSeed) {
+      await client.query(
+        `INSERT INTO dispatch_assignments
+          (shift_id, truck_unit_id, route, status, cycles_completed,
+           target_cycles, queue_position, assigned_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          item.shiftId,
+          item.truckUnitId,
+          item.route,
+          item.status,
+          item.cyclesCompleted,
+          dispatchTargets[item.shiftId],
+          item.queuePosition,
+          plannerId,
+        ]
+      );
     }
 
     await client.query(
