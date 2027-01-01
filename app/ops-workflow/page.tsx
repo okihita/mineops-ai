@@ -67,17 +67,14 @@ const DATA_FLOW = `flowchart LR
 `;
 
 const CONTROL_LOOP = `flowchart LR
-  PLAN["Shift plan + roster"] --> P2H["P2H field checks"]
-  P2H --> WO["Work orders"]
-  WO --> DISPATCH["Dispatch Board"]
-  DISPATCH --> TRIPS["Hauling trips"]
-  TRIPS --> WB["Weighbridge tickets"]
-  WB --> STOCK["Stockpile + quality"]
-  STOCK --> PORT["Port + Barge"]
-  PORT --> HAND["Handover sign-off"]
-  HAND --> AUDIT["Audit Trail"]
-  AUDIT --> INTEL["Ops Intelligence + Tanya"]
-  INTEL -.-> PLAN
+  subgraph ROW1["Capture, execute and record"]
+    PLAN["Shift plan<br/>+ roster"] --> P2H["P2H field<br/>checks"] --> WO["Work orders<br/>maintenance"] --> DISPATCH["Dispatch<br/>Board"] --> TRIPS["Hauling<br/>trips"] --> WB["Weighbridge<br/>tickets"]
+  end
+  subgraph ROW2["Assure, hand over and learn"]
+    STOCK["Stockpile<br/>+ quality"] --> PORT["Port<br/>+ Barge"] --> HAND["Handover<br/>sign-off"] --> AUDIT["Audit<br/>Trail"] --> INTEL["Ops Intelligence<br/>+ Tanya"]
+  end
+  WB --> STOCK
+  INTEL -.->|next shift| PLAN
 `;
 
 type WorkspaceModule = {
@@ -527,18 +524,22 @@ export default function OpsWorkflowPage() {
               {WORKSPACE_MODULES.map((module) => (
                 <Card key={module.title} className="flex h-full flex-col">
                   <CardHeader className="gap-2">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
                         <module.icon className="size-4" />
                       </span>
-                      <Badge
-                        variant="secondary"
-                        className="max-w-[70%] shrink-0 text-right text-[10px] leading-tight whitespace-normal"
-                      >
-                        {module.role}
-                      </Badge>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <CardTitle className="text-base">
+                          {module.title}
+                        </CardTitle>
+                        <Badge
+                          variant="secondary"
+                          className="h-auto text-[10px] leading-tight whitespace-normal"
+                        >
+                          {module.role}
+                        </Badge>
+                      </div>
                     </div>
-                    <CardTitle className="text-base">{module.title}</CardTitle>
                     <CardDescription className="text-[12.5px] leading-relaxed">
                       {module.body}
                     </CardDescription>
