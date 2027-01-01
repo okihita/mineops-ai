@@ -8,6 +8,7 @@ import {
   CloudUploadIcon,
   Loader2Icon,
   PlusIcon,
+  SearchIcon,
   ShieldAlertIcon,
   Trash2Icon,
   WifiOffIcon,
@@ -19,9 +20,11 @@ import FieldCheckDialog from "@/components/field-checks/field-check-dialog";
 import QueuedCheckRow from "@/components/field-checks/queued-check-row";
 import PageHeader from "@/components/page-header";
 import ShiftSelect from "@/components/shift-select";
+import UrlFilterSync from "@/components/url-filter-sync";
 import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -83,8 +86,18 @@ export default function FieldChecksPage() {
   const canCreate = can(user?.role, "field_check:create");
   const canVerify = can(user?.role, "field_check:verify");
   const [discardTarget, setDiscardTarget] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   const checks = state.fieldChecks;
+  const filteredChecks = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return checks;
+    return checks.filter((check) =>
+      `${check.code} ${check.unitId} ${check.checkType} ${check.inspectorName} ${check.status} ${check.notes} ${check.workOrderId ?? ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [checks, query]);
   const counts = useMemo(
     () => ({
       open: checks.filter((check) => check.status === "Open").length,
@@ -119,6 +132,7 @@ export default function FieldChecksPage() {
       >
         <ShiftSelect />
       </PageHeader>
+      <UrlFilterSync param="q" onApply={setQuery} />
 
       <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8">
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6">
@@ -288,12 +302,20 @@ export default function FieldChecksPage() {
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">
-              Showing{" "}
-              <span className="font-medium text-foreground">
-                {checks.length}
-              </span>{" "}
-              field checks · newest first
+            <div className="relative w-full sm:max-w-sm">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search check code, unit, inspector, status or notes…"
+                aria-label="Filter field checks"
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {query.trim()
+                ? `${filteredChecks.length} of ${checks.length} checks shown · newest first`
+                : `Showing ${checks.length} field checks · newest first`}
             </p>
             {!canVerify ? (
               <p className="text-xs text-muted-foreground">
@@ -312,9 +334,30 @@ export default function FieldChecksPage() {
                 </p>
               </CardContent>
             </Card>
+          ) : filteredChecks.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
+                <ClipboardCheckIcon className="size-6 text-muted-foreground" />
+                <p className="text-sm font-medium">
+                  No field checks match “{query.trim()}”
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Try a check code like FC-1001, a unit ID or an inspector name.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-1"
+                  onClick={() => setQuery("")}
+                >
+                  Clear filter
+                </Button>
+              </CardContent>
+            </Card>
           ) : (
             <div className="space-y-4">
-              {checks.map((check) => {
+              {filteredChecks.map((check) => {
                 const failedItems = check.items.filter(
                   (item) => item.result === "fail"
                 );

@@ -5,6 +5,7 @@ import {
   AnchorIcon,
   CircleCheckIcon,
   ClockIcon,
+  SearchIcon,
   ShipIcon,
   TriangleAlertIcon,
   WavesIcon,
@@ -13,9 +14,11 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import PageHeader from "@/components/page-header";
 import { NewShipmentDialog } from "@/components/port/new-shipment-dialog";
+import UrlFilterSync from "@/components/url-filter-sync";
 import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -74,9 +77,19 @@ export default function PortPage() {
   const { user } = useAuth();
   const canUpdate = can(user?.role, "port:update");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   const metrics = state.portMetrics;
   const shipments = state.shipments;
+  const filteredShipments = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return shipments;
+    return shipments.filter((shipment) =>
+      `${shipment.id} ${shipment.bargeName} ${shipment.tugName} ${shipment.jetty} ${shipment.destination} ${shipment.status}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [shipments, query]);
   const summary = useMemo(() => {
     const active = shipments.filter(
       (shipment) => shipment.status !== "Transshipped"
@@ -126,6 +139,7 @@ export default function PortPage() {
           onCreated={refresh}
         />
       </PageHeader>
+      <UrlFilterSync param="q" onApply={setQuery} />
 
       <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8">
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6">
@@ -314,13 +328,28 @@ export default function PortPage() {
             </Card>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-heading text-lg font-semibold tracking-tight">
               Barge queue
             </h2>
-            <p className="text-xs text-muted-foreground">
-              Workflow: Loading → Sailed → At anchorage → Transshipped
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-64">
+                <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search BGE id, barge, tug or status…"
+                  aria-label="Filter barge shipments"
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {query.trim()
+                  ? `${filteredShipments.length} of ${shipments.length} barges · `
+                  : ""}
+                Loading → Sailed → At anchorage → Transshipped
+              </p>
+            </div>
           </div>
 
           {shipments.length === 0 ? (
@@ -333,9 +362,31 @@ export default function PortPage() {
                 </p>
               </CardContent>
             </Card>
+          ) : filteredShipments.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
+                <ShipIcon className="size-6 text-muted-foreground" />
+                <p className="text-sm font-medium">
+                  No barges match “{query.trim()}”
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Try a shipment ID like BGE-3002, a barge name or a workflow
+                  status.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-1"
+                  onClick={() => setQuery("")}
+                >
+                  Clear filter
+                </Button>
+              </CardContent>
+            </Card>
           ) : (
             <div className="space-y-4">
-              {shipments.map((shipment) => {
+              {filteredShipments.map((shipment) => {
                 const nextStatus = NEXT_STATUS[shipment.status];
                 const nextLabel = NEXT_ACTION[shipment.status];
                 const currentStageIndex = STAGES.indexOf(shipment.status);
