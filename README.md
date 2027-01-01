@@ -25,12 +25,13 @@ Nusantara.
 
 | JD area | What is in this repo |
 |---|---|
-| Full-stack delivery | Next.js 16 + React 19 + TypeScript, 21 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
+| Full-stack delivery | Next.js 16 + React 19 + TypeScript, 22 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
 | Mining domain | Shift dashboard (MT vs target, active fleet, L/MT vs flag limit, cycle time), hauling ledger, fuel variance & cost, P2H pre-start checks with photo evidence, work-order queue + preventive schedule, port stockpile / quality / laycan / demurrage, staged barge workflow, pit-to-barge reference |
 | AI Management | **Ops Intelligence** explainable predictive-maintenance scoring + hauling/production recovery simulator + model card, Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 32-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
 | Auth, RBAC & security | Signed HTTP-only JWT sessions, server-side page gate (`proxy.ts`), 3 field roles with permission matrix enforced in every write route, rate-limited demo reset, security headers, image MIME/size validation |
+| Reporting & handover | 7/30-day performance trends from `daily_kpis` (production vs target, fuel L/MT vs 0.66 limit, shift-lane comparison, daily log + CSV); deterministic server-built shift handover (priority actions, maintenance watchlist, outstanding WOs/P2H/shipments, sign-off lines) with Copy handover and A4 Print / Save PDF via print CSS; authenticated `/api/reports` |
 | Evidence & UX | Installable **PWA** (manifest, icons, service worker app shell + offline fallback), mobile-first P2H dialog with camera capture and client-side compression, **IndexedDB offline P2H queue** with automatic reconnect sync, Web Locks cross-tab serialization and `clientRequestId` idempotency, required photo per failed item, automatic work order with safety-critical priority, authenticated attachment endpoint, light/dark theme, docked assistant on desktop + sheet/mobile |
-| Testing & DevOps | 50 unit tests (Vitest) across RBAC, KPI engine, P2H templates, Ops Intelligence, offline queue idempotency, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
+| Testing & DevOps | 56 unit tests (Vitest) across RBAC, KPI engine, P2H templates, Ops Intelligence, offline queue idempotency, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
 
 ## Architecture
 
@@ -65,6 +66,7 @@ flowchart LR
   using the pure `lib/ops-intelligence.ts` baseline; `POST /api/intelligence`
   records the assessment in `ai_events`. The page shows every driver, weight,
   limitation and the model card — no trained ML model is claimed.
+- **Reporting & handover:** `app/reports/page.tsx` reads `/api/reports?window=7|30&shift=all|day|night&handoverShift=day|night`. `lib/reporting.ts` is pure: `buildPerformanceReport` aggregates `daily_kpis` into daily/shift/window summaries with prior-window comparison, fuel-limit flags, best/lowest day and CSV-ready points; `buildHandoverReport` combines `computeShiftKPIs` and `buildOpsIntelligence` with open WOs, P2H checks, shipments/port and deterministic notes/actions. The handover sheet has `data-report-handover`; print CSS (`app/globals.css`) hides app chrome/screen sections and outputs an A4 handover. No writes.
 - **PWA & offline field capture:** `app/manifest.ts` + icons make the app
   installable; `public/sw.js` precaches static assets, bypasses HTTP cache on
   navigations and serves `public/offline.html` when the network is unavailable
@@ -109,6 +111,7 @@ Permissions are defined once in `lib/rbac.ts`: `trip:create`,
 | `/port` | Jetty control room: stockpile/crushed/weighed/loaded MT, product quality (GAR, TM, ash, sulphur), draft-survey variance warning, barge queue with laycan + demurrage, one-step-at-a-time status workflow |
 | `/fuel` | L/MT vs baseline flags, route cost, fuel-issue ledger with optional pressure-test/receipt photo upload |
 | `/maintenance` | Work-order queue (create, status transitions) and preventive schedule sorted by engine hours |
+| `/reports` | **Reports & Handover:** 7/30-day performance summary cards, production-vs-target and fuel-vs-limit SVG charts, shift-lane comparison, daily log table + CSV, then a live deterministic shift handover (Copy handover, Print / Save PDF); handover follows the active shift selector |
 | `/intelligence` | **Ops Intelligence:** explainable predictive-maintenance risk scores with driver weights, route efficiency + fuel variance, what-if recovery simulator (idle → MT, fuel excess → Rp), ranked optimization playbook, AI ops brief (copy / log to `ai_events`), model card and honest limitations |
 | `/ops-workflow` | Pit-to-barge reference with two Mermaid diagrams, stage cards, support lanes and KPI triggers |
 | `/ai-governance` | **Manager-only:** AI telemetry stats, active governance controls, live 32-case eval suite, saved runs, recent AI events with thumbs feedback |
@@ -172,14 +175,12 @@ unique index for offline-sync idempotency. Highlights:
 ## Testing & CI
 
 ```bash
-npm run check    # tsc --noEmit + eslint + 50 Vitest tests + 32/32 AI eval
+npm run check    # tsc --noEmit + eslint + 56 Vitest tests + 32/32 AI eval
 npm run verify   # check + production build
 ```
 
-- 7 test files / 50 tests: RBAC matrix, KPI engine, P2H checklist templates,
-  Offline queue record/FormData/idempotency/network classification, offline assistant answer, Ops
-  Intelligence risk/recovery model, assistant parsing/answer/guards, AI eval
-  suite invariants.
+- 8 test files / 56 tests: RBAC matrix, KPI engine, P2H checklist templates,
+  Offline queue record/FormData/idempotency/network classification, offline assistant answer, reporting aggregation + shift handover, Ops Intelligence risk/recovery model, assistant parsing/answer/guards, AI eval suite invariants.
 - `.github/workflows/ci.yml` runs install → typecheck → lint → tests →
   `eval:ai` → `next build` on pushes/PRs to `develop` and `main`.
 - Production build is verified with no env files present; API routes are
@@ -241,6 +242,7 @@ used by migration/seed scripts; the app uses pooled `DATABASE_URL`.
   offline fallback page; it is still not a native App Store/Play app. Queued
   evidence is device-local to that browser until synced (and requires a signed
   session); the service worker caches only static assets, never API responses.
+- **Reporting output:** handover export uses the browser print dialog with A4 print CSS; it is not a server-rendered PDF pipeline yet (no PDF queue, templating engine or email delivery), and the printed handover reflects the snapshot at generation time.
 - **Not yet built:** Docker/self-hosting image, Playwright browser E2E, PDF
   weighbridge/barge ticket ingestion and a trained predictive-maintenance model
   (the `/intelligence` model card documents the data and evaluation path).

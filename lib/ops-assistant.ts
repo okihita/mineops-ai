@@ -98,6 +98,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/fuel": "Fuel & Cost",
   "/maintenance": "Equipment Maintenance",
   "/intelligence": "Ops Intelligence",
+  "/reports": "Reports & Handover",
   "/ops-workflow": "Ops Workflow",
   "/settings": "Settings",
 };
@@ -156,6 +157,12 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
         "Which unit should I service first?",
         "How do we close the target gap?",
         "Where is the hauling bottleneck?",
+      ];
+    case "/reports":
+      return [
+        "What needs attention before handover?",
+        "Which unit should I service first?",
+        "How do we close the target gap?",
       ];
     case "/ops-workflow":
       return [

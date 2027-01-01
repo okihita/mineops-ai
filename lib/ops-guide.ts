@@ -298,6 +298,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/reports": {
+    title: "Reports & Handover tour",
+    steps: [
+      {
+        id: "window",
+        label: "Read the trailing performance window",
+        detail:
+          "Switch 7 or 30 days and All/Day/Night rows. Production, fuel burn, cycle and availability aggregate only from daily_kpis; the prior window is shown for comparison.",
+      },
+      {
+        id: "charts",
+        label: "Inspect production and fuel trends",
+        detail:
+          "The daily chart compares actual coal MT with target MT, and the fuel chart plots daily L/MT against the 0.66 limit; points above the limit are red.",
+      },
+      {
+        id: "handover",
+        label: "Prepare the shift handover",
+        detail:
+          "The handover is generated from the live active-shift snapshot: summary line, four tiles, priority actions, maintenance watchlist, outstanding WOs/P2H/shipments, notes and sign-off lines. No writes are made.",
+      },
+      {
+        id: "print",
+        label: "Copy or print / save as PDF",
+        detail:
+          "Copy handover puts plain text on the clipboard for WhatsApp or email; Print / Save PDF outputs an A4 handover with sidebar and screen controls hidden.",
+      },
+    ],
+  },
   "/settings": {
     title: "Settings tour",
     steps: [
