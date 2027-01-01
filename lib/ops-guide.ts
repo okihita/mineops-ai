@@ -243,7 +243,14 @@ const GUIDES: Record<string, GuidePlan> = {
       {
         id: "data",
         label: "Follow the data loop",
-        detail: "Field records become the shift dataset, KPI engine, analyst answer and action.",
+        detail:
+          "Field records become the shift dataset, KPI engine, analyst answer and action.",
+      },
+      {
+        id: "control",
+        label: "Trace the digital control loop",
+        detail:
+          "A second Mermaid diagram links shift plan + roster → P2H checks → work orders → Dispatch Board → trips → weighbridge tickets → stockpile + quality → Port & Barge → locked handover sign-off → Audit Trail → Ops Intelligence + Tanya, feeding back to the next plan. The 10 workspace cards beneath it summarise each module's role, permission and what it closes; the header Search / ⌘K palette searches every page and eight live record tables.",
       },
       {
         id: "triggers",
