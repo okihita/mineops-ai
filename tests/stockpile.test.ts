@@ -3,6 +3,7 @@ import {
   COAL_SPEC,
   assessCoalQuality,
   buildStockpileSnapshot,
+  validateQualitySampleInput,
   validateStockpileAdjustment,
   type QualitySample,
   type StockpileMovement,
@@ -316,5 +317,148 @@ describe("validateStockpileAdjustment", () => {
       ok: false,
       error: "Adjustment would make the stockpile negative.",
     });
+  });
+});
+
+
+describe("validateQualitySampleInput", () => {
+  const NOW_MS = Date.parse("2027-01-01T10:00:00.000Z");
+  const BASE = {
+    sampledAt: "2027-01-01T09:30:00.000Z",
+    sampleSource: "Stockpile",
+    reference: "  STK-011  ",
+    garKcal: 4280,
+    moisturePct: 27.4,
+    ashPct: 4.8,
+    sulphurPct: 0.62,
+    notes: "  Jetty composite after blending.  ",
+  };
+
+  it("normalizes a valid manual sample", () => {
+    const result = validateQualitySampleInput(BASE, NOW_MS);
+    expect(result).toEqual({
+      ok: true,
+      sample: {
+        sampledAt: "2027-01-01T09:30:00.000Z",
+        sampleSource: "Stockpile",
+        reference: "STK-011",
+        garKcal: 4280,
+        moisturePct: 27.4,
+        ashPct: 4.8,
+        sulphurPct: 0.62,
+        notes: "Jetty composite after blending.",
+      },
+    });
+    if (result.ok) {
+      expect(
+        assessCoalQuality(result.sample).allPass
+      ).toBe(true);
+    }
+  });
+
+  it("rejects bad sampling time, future skew and source", () => {
+    expect(
+      validateQualitySampleInput({ ...BASE, sampledAt: "" }, NOW_MS)
+    ).toMatchObject({
+      ok: false,
+      error:
+        "Sampling time must be a valid date-time (ISO with zone or WITA local time).",
+    });
+    expect(
+      validateQualitySampleInput({ ...BASE, sampledAt: "not-a-date" }, NOW_MS)
+    ).toMatchObject({ ok: false });
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, sampledAt: "2027-01-01T10:11:00.000Z" },
+        NOW_MS
+      )
+    ).toEqual({
+      ok: false,
+      error: "Sampling time cannot be more than 10 minutes in the future.",
+    });
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, sampledAt: "2027-01-01T10:09:00.000Z" },
+        NOW_MS
+      )
+    ).toMatchObject({ ok: true });
+    expect(
+      validateQualitySampleInput({ ...BASE, sampleSource: "Pit" }, NOW_MS)
+    ).toEqual({
+      ok: false,
+      error: "Sample source must be ROM, Stockpile or Barge loading.",
+    });
+    expect(
+      validateQualitySampleInput({ ...BASE, reference: " X " }, NOW_MS)
+    ).toEqual({
+      ok: false,
+      error: "Enter a sample reference (at least 2 characters).",
+    });
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, reference: "R".repeat(41) },
+        NOW_MS
+      )
+    ).toEqual({
+      ok: false,
+      error: "Keep the sample reference under 40 characters.",
+    });
+  });
+
+  it("rejects out-of-range readings, excess decimals and long remarks", () => {
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, garKcal: 1999 },
+        NOW_MS
+      )
+    ).toEqual({
+      ok: false,
+      error: "GAR must be a whole number between 2,000 and 6,500 kcal/kg.",
+    });
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, garKcal: 4200.5 },
+        NOW_MS
+      )
+    ).toEqual({
+      ok: false,
+      error: "GAR must be a whole number between 2,000 and 6,500 kcal/kg.",
+    });
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, moisturePct: 4.9 },
+        NOW_MS
+      )
+    ).toEqual({ ok: false, error: "Moisture must be between 5% and 45%." });
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, moisturePct: 27.456 },
+        NOW_MS
+      )
+    ).toEqual({
+      ok: false,
+      error: "Moisture must be a number with up to two decimals.",
+    });
+    expect(
+      validateQualitySampleInput({ ...BASE, ashPct: 26 }, NOW_MS)
+    ).toEqual({ ok: false, error: "Ash must be between 1% and 25%." });
+    expect(
+      validateQualitySampleInput({ ...BASE, sulphurPct: 0.04 }, NOW_MS)
+    ).toEqual({ ok: false, error: "Sulphur must be between 0.05% and 3%." });
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, notes: "x".repeat(501) },
+        NOW_MS
+      )
+    ).toEqual({
+      ok: false,
+      error: "Keep sample remarks under 500 characters.",
+    });
+    expect(
+      validateQualitySampleInput(
+        { ...BASE, garKcal: Number.NaN },
+        NOW_MS
+      )
+    ).toMatchObject({ ok: false });
   });
 });
