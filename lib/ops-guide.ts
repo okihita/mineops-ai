@@ -385,6 +385,12 @@ const GUIDES: Record<string, GuidePlan> = {
         detail:
           "Record sample (Ops Planner / Manager · port:update) captures a manual lab result: reference, WITA sampling time, source (ROM, Stockpile or Barge loading), GAR kcal/kg, total moisture, ash, sulphur and optional remarks. The dialog previews the four illustrative export-spec checks live before saving; validation bounds (GAR 2,000–6,500 whole number, moisture 5–45%, ash 1–25%, sulphur 0.05–3%, ≤10 min future skew) mirror POST /api/stockpile/samples. Saving writes coal_quality_samples and audit_log in one transaction without changing the stockpile balance; the trend, latest-sample card and spec compliance refresh immediately.",
       },
+      {
+        id: "export",
+        label: "Export the ledger or quality samples as CSV",
+        detail:
+          "Both tables have an Export CSV button. The ledger exports newest first with id, occurred_at, movement type, reference, description, signed quantity, running balance, source and recorded_by; quality samples export id, sampled_at, source, reference, GAR, moisture, ash, sulphur, spec_passed/spec_total/spec_all_pass (from the illustrative specs) and notes. Files are built client-side from the active window snapshot with CRLF endings and proper comma/quote/newline escaping, named mineops-stockpile-ledger-<days>d.csv and mineops-quality-samples-<days>d.csv, and toast how many rows/window were exported; no server round-trip and no validation/audit write is needed for a read-only export.",
+      },
     ],
   },
   "/audit": {

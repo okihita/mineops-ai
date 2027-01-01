@@ -3,6 +3,8 @@ import {
   COAL_SPEC,
   assessCoalQuality,
   buildStockpileSnapshot,
+  formatQualitySamplesCsv,
+  formatStockpileMovementsCsv,
   validateQualitySampleInput,
   validateStockpileAdjustment,
   type QualitySample,
@@ -460,5 +462,73 @@ describe("validateQualitySampleInput", () => {
         NOW_MS
       )
     ).toMatchObject({ ok: false });
+  });
+});
+
+
+describe("stockpile CSV exports", () => {
+  it("formats ledger movements with CSV escaping and CRLF line endings", () => {
+    const rows = [
+      movement(1, "2026-12-22T00:00:00.000Z", "Opening", "OPEN-001", 0, 17180),
+      {
+        ...movement(2, "2027-01-01T08:00:00.000Z", "Receipt", "CR-1001", 3840, 12480),
+        description: 'Receipt from crusher, "ROM-A"\nshift measure',
+        recordedBy: "Sari Wulandari",
+      },
+    ];
+    const csv = formatStockpileMovementsCsv(rows);
+    const lines = csv.split("\r\n");
+    expect(lines[0]).toBe(
+      "id,occurred_at,movement_type,reference,description,quantity_mt,balance_after_mt,source,recorded_by"
+    );
+    expect(lines[1]).toBe(
+      "1,2026-12-22T00:00:00.000Z,Opening,OPEN-001,Opening OPEN-001,0,17180,seed,"
+    );
+    expect(lines[2]).toBe(
+      '2,2027-01-01T08:00:00.000Z,Receipt,CR-1001,"Receipt from crusher, ""ROM-A""\nshift measure",3840,12480,seed,Sari Wulandari'
+    );
+    expect(csv.endsWith("\r\n")).toBe(true);
+    expect(formatStockpileMovementsCsv([])).toBe(
+      "id,occurred_at,movement_type,reference,description,quantity_mt,balance_after_mt,source,recorded_by\r\n"
+    );
+  });
+
+  it("formats quality samples with spec compliance columns", () => {
+    const samples: QualitySample[] = [
+      {
+        id: "10",
+        sampledAt: "2027-01-01T14:15:01.595Z",
+        sampleSource: "Stockpile",
+        reference: "STK-010",
+        garKcal: 4210,
+        moisturePct: 28.2,
+        ashPct: 5.1,
+        sulphurPct: 0.74,
+        notes: "Composite, jetty stockpile",
+      },
+      {
+        id: "11",
+        sampledAt: "2027-01-01T19:15:00.000Z",
+        sampleSource: "Barge loading",
+        reference: "BGE-3007 load",
+        garKcal: 4100,
+        moisturePct: 29.1,
+        ashPct: 5.4,
+        sulphurPct: 0.78,
+        notes: 'Rain "affected" top layer',
+      },
+    ];
+    const csv = formatQualitySamplesCsv(samples);
+    const lines = csv.split("\r\n");
+    expect(lines[0]).toBe(
+      "id,sampled_at,sample_source,reference,gar_kcal,moisture_pct,ash_pct,sulphur_pct,spec_passed,spec_total,spec_all_pass,notes"
+    );
+    expect(lines[1]).toBe(
+      '10,2027-01-01T14:15:01.595Z,Stockpile,STK-010,4210,28.2,5.1,0.74,4,4,true,"Composite, jetty stockpile"'
+    );
+    expect(lines[2]).toBe(
+      '11,2027-01-01T19:15:00.000Z,Barge loading,BGE-3007 load,4100,29.1,5.4,0.78,3,4,false,"Rain ""affected"" top layer"'
+    );
+    expect(csv.endsWith("\r\n")).toBe(true);
   });
 });
