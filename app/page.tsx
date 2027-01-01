@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { DownloadIcon } from "lucide-react";
+import { DownloadIcon, FileBarChartIcon } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/page-header";
 import AiAnalyst from "@/components/dashboard/ai-analyst";
@@ -102,6 +102,12 @@ export default function Home() {
                   onLogTrip={logTrip}
                 />
               ) : null}
+              <Button asChild variant="outline" size="sm">
+                <Link href="/reports">
+                  <FileBarChartIcon />
+                  Handover report
+                </Link>
+              </Button>
               <Button variant="outline" size="sm" onClick={handleExportCSV}>
                 <DownloadIcon />
                 Export CSV
