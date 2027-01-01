@@ -61,6 +61,10 @@ function hoursAgo(hours: number): Date {
   return new Date(Date.now() - hours * 3_600_000);
 }
 
+function daysAgo(days: number, hours = 0): Date {
+  return new Date(Date.now() - days * DAY_MS - hours * 3_600_000);
+}
+
 function round(value: number, digits = 2): number {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
@@ -636,6 +640,7 @@ export async function seedDatabase(pool: Pool): Promise<void> {
       `TRUNCATE TABLE
         field_check_items, field_checks, work_orders, attachments, fuel_issues,
         trips, shift_units, daily_kpis, barge_shipments, port_metrics,
+        stockpile_movements, coal_quality_samples,
         ai_events, ai_eval_runs, audit_log, ops_actions, fuel_prices, shifts, users
        RESTART IDENTITY CASCADE`
     );
@@ -801,6 +806,280 @@ export async function seedDatabase(pool: Pool): Promise<void> {
         (id, stockpile_mt, crushed_mt_today, weighed_mt_today, barge_loaded_mt_today, quality_gar, moisture_pct, ash_pct, sulphur_pct, draft_survey_variance_pct)
        VALUES (1, 12480, 3840, 3895, 7800, 4210, 28.2, 5.1, 0.74, 0.42)`
     );
+
+    // Stockpile ledger: opening book balance + seeded receipts/loads/adjustment
+    // close at exactly 12,480 MT, matching port_metrics and today's crushed/loaded.
+    const stockpileOpeningMT = 17180;
+    const stockpilePlans: Array<{
+      daysAgo: number;
+      hours?: number;
+      type: "Receipt" | "Load" | "Adjustment";
+      reference: string;
+      description: string;
+      quantityMT: number;
+    }> = [
+      {
+        daysAgo: 9,
+        hours: 9,
+        type: "Receipt",
+        reference: "CR-0924",
+        description: "ROM crushing transfer · Day shift",
+        quantityMT: 3760,
+      },
+      {
+        daysAgo: 9,
+        hours: 4,
+        type: "Load",
+        reference: "BGE-3003",
+        description: "Barge load · BG Sungai 04",
+        quantityMT: -7500,
+      },
+      {
+        daysAgo: 7,
+        hours: 8,
+        type: "Receipt",
+        reference: "CR-0926",
+        description: "ROM crushing transfer · Night shift",
+        quantityMT: 3680,
+      },
+      {
+        daysAgo: 6,
+        hours: 5,
+        type: "Load",
+        reference: "BGE-3004",
+        description: "Barge load · BG Anjungan 10",
+        quantityMT: -8100,
+      },
+      {
+        daysAgo: 5,
+        hours: 10,
+        type: "Receipt",
+        reference: "CR-0928",
+        description: "ROM crushing transfer · Day shift",
+        quantityMT: 3900,
+      },
+      {
+        daysAgo: 5,
+        hours: 6,
+        type: "Adjustment",
+        reference: "ADJ-DIP-01",
+        description: "Dip survey correction · stockpile survey",
+        quantityMT: 120,
+      },
+      {
+        daysAgo: 4,
+        hours: 7,
+        type: "Receipt",
+        reference: "CR-0929",
+        description: "ROM crushing transfer · Day shift",
+        quantityMT: 3840,
+      },
+      {
+        daysAgo: 3,
+        hours: 4,
+        type: "Load",
+        reference: "BGE-3006",
+        description: "Barge load · BG Sungai 06",
+        quantityMT: -7900,
+      },
+      {
+        daysAgo: 2,
+        hours: 8,
+        type: "Receipt",
+        reference: "CR-1001",
+        description: "ROM crushing transfer · Day shift",
+        quantityMT: 3700,
+      },
+      {
+        daysAgo: 1,
+        hours: 7,
+        type: "Receipt",
+        reference: "CR-1002",
+        description: "ROM crushing transfer · Night shift",
+        quantityMT: 3760,
+      },
+      {
+        daysAgo: 0,
+        hours: 5,
+        type: "Receipt",
+        reference: "CR-1003",
+        description: "ROM crushing transfer · Current shift",
+        quantityMT: 3840,
+      },
+      {
+        daysAgo: 0,
+        hours: 2,
+        type: "Load",
+        reference: "BGE-3005",
+        description: "Barge loading · BG Anjungan 11",
+        quantityMT: -7800,
+      },
+    ];
+
+    await client.query(
+      `INSERT INTO stockpile_movements
+        (occurred_at, movement_type, reference, description, quantity_mt, balance_after_mt, source)
+       VALUES ($1, 'Opening', $2, $3, $4, $4, 'seed')`,
+      [
+        daysAgo(24, 8),
+        "OPEN-0001",
+        "Opening book balance carried forward from prior survey",
+        stockpileOpeningMT,
+      ]
+    );
+    let runningStockpile = stockpileOpeningMT;
+    for (const plan of stockpilePlans) {
+      runningStockpile = round(runningStockpile + plan.quantityMT, 2);
+      await client.query(
+        `INSERT INTO stockpile_movements
+          (occurred_at, movement_type, reference, description, quantity_mt, balance_after_mt, source)
+         VALUES ($1, $2, $3, $4, $5, $6, 'seed')`,
+        [
+          daysAgo(plan.daysAgo, plan.hours ?? 0),
+          plan.type,
+          plan.reference,
+          plan.description,
+          plan.quantityMT,
+          runningStockpile,
+        ]
+      );
+    }
+    if (runningStockpile !== 12480) {
+      throw new Error(
+        `Stockpile seed ledger closes at ${runningStockpile}, expected 12480`
+      );
+    }
+
+    const qualityPlans: Array<{
+      daysAgo: number;
+      hours?: number;
+      source: "ROM" | "Stockpile" | "Barge loading";
+      reference: string;
+      gar: number;
+      moisture: number;
+      ash: number;
+      sulphur: number;
+      notes: string;
+    }> = [
+      {
+        daysAgo: 29,
+        source: "ROM",
+        reference: "ROM-001",
+        gar: 4185,
+        moisture: 29.1,
+        ash: 5.2,
+        sulphur: 0.72,
+        notes: "High moisture band; blend before stockpile transfer.",
+      },
+      {
+        daysAgo: 25,
+        source: "Stockpile",
+        reference: "STK-002",
+        gar: 4205,
+        moisture: 28.8,
+        ash: 5.0,
+        sulphur: 0.71,
+        notes: "Routine stockpile sample.",
+      },
+      {
+        daysAgo: 21,
+        source: "ROM",
+        reference: "ROM-003",
+        gar: 4220,
+        moisture: 28.4,
+        ash: 4.9,
+        sulphur: 0.7,
+        notes: "Within spec.",
+      },
+      {
+        daysAgo: 17,
+        source: "Barge loading",
+        reference: "BGE-3004",
+        gar: 4215,
+        moisture: 28.9,
+        ash: 5.0,
+        sulphur: 0.72,
+        notes: "Barge loading composite sample.",
+      },
+      {
+        daysAgo: 13,
+        source: "Stockpile",
+        reference: "STK-005",
+        gar: 4195,
+        moisture: 29.6,
+        ash: 5.2,
+        sulphur: 0.74,
+        notes: "GAR below 4,200; re-sample after blending.",
+      },
+      {
+        daysAgo: 10,
+        source: "ROM",
+        reference: "ROM-006",
+        gar: 4235,
+        moisture: 28.0,
+        ash: 4.8,
+        sulphur: 0.69,
+        notes: "Within spec.",
+      },
+      {
+        daysAgo: 6,
+        source: "Stockpile",
+        reference: "STK-007",
+        gar: 4210,
+        moisture: 28.6,
+        ash: 5.1,
+        sulphur: 0.73,
+        notes: "Within spec.",
+      },
+      {
+        daysAgo: 4,
+        source: "Barge loading",
+        reference: "BGE-3005",
+        gar: 4200,
+        moisture: 29.0,
+        ash: 5.0,
+        sulphur: 0.71,
+        notes: "Loading composite at the GAR spec floor.",
+      },
+      {
+        daysAgo: 2,
+        source: "Stockpile",
+        reference: "STK-009",
+        gar: 4205,
+        moisture: 28.5,
+        ash: 5.0,
+        sulphur: 0.72,
+        notes: "Within spec.",
+      },
+      {
+        daysAgo: 0,
+        hours: 5,
+        source: "Stockpile",
+        reference: "STK-010",
+        gar: 4210,
+        moisture: 28.2,
+        ash: 5.1,
+        sulphur: 0.74,
+        notes: "Latest stockpile sample; matches port quality snapshot.",
+      },
+    ];
+    for (const sample of qualityPlans) {
+      await client.query(
+        `INSERT INTO coal_quality_samples
+          (sampled_at, sample_source, reference, gar_kcal, moisture_pct, ash_pct, sulphur_pct, notes, source)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'seed')`,
+        [
+          daysAgo(sample.daysAgo, sample.hours ?? 0),
+          sample.source,
+          sample.reference,
+          sample.gar,
+          sample.moisture,
+          sample.ash,
+          sample.sulphur,
+          sample.notes,
+        ]
+      );
+    }
 
     for (const kpi of buildDailyKpis()) {
       await client.query(
