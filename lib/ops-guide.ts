@@ -253,13 +253,42 @@ const GUIDES: Record<string, GuidePlan> = {
         id: "eval",
         label: "Run the deterministic evaluation",
         detail:
-          "The 28-case suite runs live; Manager-only 'Run evaluation & save' persists pass rate and case results into ai_eval_runs.",
+          "The 31-case suite runs live; Manager-only 'Run evaluation & save' persists pass rate and case results into ai_eval_runs.",
       },
       {
         id: "feedback",
         label: "Record thumbs feedback",
         detail:
           "Feedback updates ai_events.helpful and writes an audit row; helpful rate recalculates on the summary cards.",
+      },
+    ],
+  },
+  "/intelligence": {
+    title: "Ops Intelligence tour",
+    steps: [
+      {
+        id: "brief",
+        label: "Read the AI operations brief",
+        detail:
+          "The brief summarises the production gap, idle recovery, fuel excess and maintenance priority for the active shift. Copy it or log it to ai_events telemetry.",
+      },
+      {
+        id: "risk",
+        label: "Inspect an explainable maintenance score",
+        detail:
+          "Each unit's capped 100-point score is the sum of listed drivers — service hours, fuel variance, P2H failures, work orders, idle and cycle time. Use 'Show normal units' for the full roster.",
+      },
+      {
+        id: "simulator",
+        label: "Move the recovery levers",
+        detail:
+          "The what-if simulator converts recovered idle time into MT and fuel excess into Rupiah; it is a capacity equivalent, not a forecast.",
+      },
+      {
+        id: "model",
+        label: "Read the model card and production path",
+        detail:
+          "The baseline is honest about being untrained. The model card lists weights, limitations and the data/evaluation steps needed before a trained predictive-maintenance model.",
       },
     ],
   },
@@ -279,7 +308,8 @@ const GUIDES: Record<string, GuidePlan> = {
       {
         id: "dataset",
         label: "Inspect the demo dataset",
-        detail: "Units, trips, work orders and fuel issues are stored in localStorage.",
+        detail:
+          "Units, trips, work orders, P2H checks, barge shipments and AI events live in the shared Postgres demo database, not your browser.",
       },
       {
         id: "reset",

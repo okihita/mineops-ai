@@ -5,6 +5,7 @@ import { DownloadIcon } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/page-header";
 import AiAnalyst from "@/components/dashboard/ai-analyst";
+import IntelligenceSpotlight from "@/components/dashboard/intelligence-spotlight";
 import KpiCards from "@/components/dashboard/kpi-cards";
 import LogTripDialog from "@/components/dashboard/log-trip-dialog";
 import WorkspaceCards from "@/components/dashboard/workspace-cards";
@@ -109,6 +110,8 @@ export default function Home() {
           </div>
 
           <KpiCards kpis={kpis} targetMT={shift.targetMT} units={units} />
+
+          <IntelligenceSpotlight />
 
           <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_380px]">
             <WorkspaceCards />
