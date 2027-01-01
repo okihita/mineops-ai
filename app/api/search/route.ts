@@ -249,7 +249,7 @@ export async function GET(request: NextRequest) {
         title: `${row.unit_id} · ${row.model}`,
         subtitle: `${row.type} · ${row.status} · ${routeLabel(row.route)}`,
         meta: "Fleet & Units",
-        href: "/fleet",
+        href: `/fleet?q=${encodeURIComponent(row.unit_id)}`,
       });
     }
     for (const row of workOrderRows) {
@@ -280,7 +280,7 @@ export async function GET(request: NextRequest) {
         title: `${row.ticket_no} · ${row.unit_id}`,
         subtitle: `${routeLabel(row.route)} · ${row.destination}`,
         meta: `${fmtMT(row.net_mt)} · ${shiftLabel(row.shift_id)} · ${witaTime(toIso(row.occurred_at))} WITA`,
-        href: "/weighbridge",
+        href: `/weighbridge?q=${encodeURIComponent(row.ticket_no)}`,
       });
     }
     for (const row of tripRows) {
@@ -290,7 +290,7 @@ export async function GET(request: NextRequest) {
         title: `${row.trip_code} · ${row.unit_id}`,
         subtitle: routeLabel(row.route),
         meta: `${fmtMT(row.payload_mt)} · ${shiftLabel(row.shift_id)} · ${witaTime(toIso(row.occurred_at))} WITA`,
-        href: "/trips",
+        href: `/trips?q=${encodeURIComponent(row.trip_code)}`,
       });
     }
     for (const row of shipmentRows) {

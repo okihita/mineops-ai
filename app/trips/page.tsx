@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import LogTripDialog from "@/components/dashboard/log-trip-dialog";
 import { useAuth } from "@/components/auth-provider";
 import PageHeader from "@/components/page-header";
+import UrlFilterSync from "@/components/url-filter-sync";
 import ShiftSelect from "@/components/shift-select";
 import { useOps } from "@/components/ops-provider";
 import { Badge } from "@/components/ui/badge";
@@ -126,6 +127,7 @@ export default function TripsPage() {
       >
         <ShiftSelect />
       </PageHeader>
+      <UrlFilterSync param="q" onApply={setQuery} />
 
       <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8">
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6">

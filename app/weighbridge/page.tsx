@@ -16,6 +16,7 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { useOps } from "@/components/ops-provider";
 import PageHeader from "@/components/page-header";
+import UrlFilterSync from "@/components/url-filter-sync";
 import { ImportCsvDialog } from "@/components/weighbridge/import-dialog";
 import { TicketDialog } from "@/components/weighbridge/ticket-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -247,6 +248,7 @@ export default function WeighbridgePage() {
           />
         </div>
       </PageHeader>
+      <UrlFilterSync param="q" onApply={setQuery} />
 
       <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8">
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8">

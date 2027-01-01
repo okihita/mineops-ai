@@ -12,6 +12,7 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import PageHeader from "@/components/page-header";
 import { AdjustmentDialog } from "@/components/stockpile/adjustment-dialog";
+import { SampleDialog } from "@/components/stockpile/sample-dialog";
 import {
   QualityTrendChart,
   StockpileBalanceChart,
@@ -655,12 +656,18 @@ export default function StockpilePage() {
                       contract.
                     </p>
                   </div>
-                  <Badge variant="outline" className="text-[10px]">
-                    GAR ≥ {fmt(specs.garMin)} kcal/kg · TM ≤{" "}
-                    {specs.moistureMax.toFixed(1)}% · Ash ≤{" "}
-                    {specs.ashMax.toFixed(1)}% · Sulphur ≤{" "}
-                    {specs.sulphurMax.toFixed(2)}%
-                  </Badge>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Badge variant="outline" className="text-[10px]">
+                      GAR ≥ {fmt(specs.garMin)} kcal/kg · TM ≤{" "}
+                      {specs.moistureMax.toFixed(1)}% · Ash ≤{" "}
+                      {specs.ashMax.toFixed(1)}% · Sulphur ≤{" "}
+                      {specs.sulphurMax.toFixed(2)}%
+                    </Badge>
+                    <SampleDialog
+                      canRecord={canAdjust && summary !== undefined}
+                      onUpdated={reloadSnapshot}
+                    />
+                  </div>
                 </div>
 
                 <div className="grid gap-5 lg:grid-cols-[0.95fr_1.05fr]">
