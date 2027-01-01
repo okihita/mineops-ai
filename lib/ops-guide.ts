@@ -26,10 +26,16 @@ const GUIDES: Record<string, GuidePlan> = {
           "Use the shift selector in the header. Every workspace follows the active shift.",
       },
       {
-        id: "tabs",
-        label: "Inspect hauling, fuel and maintenance tabs",
+        id: "workspaces",
+        label: "Open a workspace card",
         detail:
-          "Filter units by status, review per-truck fuel variance and change work-order status.",
+          "The six dashboard cards jump to Field Checks, Fleet, Hauling Trips, Port & Barge, Fuel and Maintenance; the sidebar adds Dispatch Board, Stockpile & Quality, Weighbridge Tickets, Action Center, Reports & Handover and Audit Trail.",
+      },
+      {
+        id: "search",
+        label: "Jump anywhere with ⌘K",
+        detail:
+          "Press ⌘K / Ctrl+K or click Search in the header to open the command palette. Match pages by name or search live records — equipment, work orders, P2H checks, weighbridge tickets, trips, barge shipments, stockpile movements and coal quality samples — then press Enter to open the workspace. Esc closes.",
       },
       {
         id: "trip",

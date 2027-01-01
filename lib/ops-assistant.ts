@@ -147,9 +147,9 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
       ];
     case "/audit":
       return [
-        "What changed in this shift?",
-        "What needs attention before handover?",
         "Summarize this shift",
+        "What needs attention before handover?",
+        "Which unit should I service first?",
       ];
     case "/dispatch":
       return [
