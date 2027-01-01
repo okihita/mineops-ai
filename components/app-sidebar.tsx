@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ChevronDownIcon,
   ClipboardCheckIcon,
+  FileBarChartIcon,
   FuelIcon,
   LayoutDashboard,
   LogOutIcon,
@@ -78,6 +79,7 @@ const MAIN_NAV: NavItem[] = [
 ];
 
 const BOTTOM_NAV: NavItem[] = [
+  { title: "Reports & Handover", href: "/reports", icon: FileBarChartIcon },
   { title: "Ops Workflow", href: "/ops-workflow", icon: WorkflowIcon },
   {
     title: "AI Governance",

@@ -300,6 +300,7 @@ describe("route metadata", () => {
     expect(routeLabelForPath("/port/")).toBe("Port & Barge");
     expect(routeLabelForPath("/ai-governance")).toBe("AI Governance");
     expect(routeLabelForPath("/intelligence")).toBe("Ops Intelligence");
+    expect(routeLabelForPath("/reports")).toBe("Reports & Handover");
     expect(routeLabelForPath(undefined)).toBe("Shift Dashboard");
   });
 
@@ -313,6 +314,9 @@ describe("route metadata", () => {
     );
     expect(suggestionsForRoute("/intelligence")).toContain(
       "Which unit should I service first?"
+    );
+    expect(suggestionsForRoute("/reports")).toContain(
+      "What needs attention before handover?"
     );
     expect(suggestionsForRoute("/unknown")).toContain("Summarize this shift");
   });

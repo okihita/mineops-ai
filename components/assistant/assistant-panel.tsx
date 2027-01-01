@@ -38,6 +38,7 @@ export default function AssistantPanel() {
         aria-controls="assistant-panel"
         aria-expanded={false}
         title="Tanya Ops (⌘J)"
+        data-print-hide
         className="fixed inset-y-0 right-0 z-30 hidden w-11 cursor-pointer flex-col items-center gap-3 rounded-none border-0 border-l border-sidebar-border bg-card px-0 pt-5 text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex"
       >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300">
@@ -64,6 +65,7 @@ export default function AssistantPanel() {
           type="button"
           aria-label="Close Tanya Ops assistant"
           tabIndex={-1}
+          data-print-hide
           onClick={closePanel}
           className="fixed inset-0 z-[39] cursor-default bg-black/40"
         />
