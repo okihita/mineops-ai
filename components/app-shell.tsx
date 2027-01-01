@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Loader2Icon } from "lucide-react";
 import AppSidebar from "@/components/app-sidebar";
 import AssistantPanel from "@/components/assistant/assistant-panel";
+import CommandPalette from "@/components/command-palette";
 import {
   AssistantProvider,
   useAssistant,
@@ -61,6 +62,7 @@ function ProtectedApp({ children }: { children: ReactNode }) {
       <TooltipProvider>
         <AssistantProvider>
           <Shell>{children}</Shell>
+          <CommandPalette />
         </AssistantProvider>
         <Toaster position="top-right" closeButton />
       </TooltipProvider>
