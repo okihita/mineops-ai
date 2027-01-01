@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
+import { HandoverSnapshotDialog } from "@/components/reports/handover-snapshot-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -534,6 +535,9 @@ export function HandoverSignoff({ shiftId, shiftLabel }: HandoverSignoffProps) {
                       · {formatStamp(active.preparedAt)}
                     </p>
                   </div>
+                  <div className="flex justify-end">
+                    <HandoverSnapshotDialog handover={active} />
+                  </div>
 
                   {active.status === "Published" ? (
                     isPreparer ? (
@@ -784,6 +788,9 @@ export function HandoverSignoff({ shiftId, shiftLabel }: HandoverSignoffProps) {
                           {handover.riskCount} risks ·{" "}
                           {handover.openActionCount} actions
                         </p>
+                        <div className="mt-2 flex sm:justify-end">
+                          <HandoverSnapshotDialog handover={handover} />
+                        </div>
                       </div>
                     </div>
                   ))}
