@@ -216,6 +216,29 @@ describe("answerOpsQuestion", () => {
     expect(governance.answer).toContain("ai_events");
   });
 
+  it("answers predictive maintenance priority and production recovery from the shared baseline", () => {
+    const maint = ask("Which unit should I service first?", "/intelligence");
+    expect(maint.intent).toBe("predictive_maintenance");
+    expect(maint.answer).toContain("DT-104");
+    expect(maint.answer).toContain("Critical 100/100");
+    expect(maint.answer).toContain("Service due within 50 h");
+    expect(maint.answer).toContain("not a trained ML model");
+    expect(maint.actions.map((action) => action.href)).toEqual(
+      expect.arrayContaining(["/intelligence", "/maintenance"])
+    );
+
+    const recovery = ask("How do we close the target gap?", "/intelligence");
+    expect(recovery.intent).toBe("hauling_optimization");
+    expect(recovery.answer).toContain("360 MT gap");
+    expect(recovery.answer).toContain("7 extra trips");
+    expect(recovery.answer).toContain("DT-108");
+    expect(recovery.answer).toContain("74 min idle");
+    expect(recovery.answer).toContain("92 MT");
+    expect(recovery.actions.map((action) => action.href)).toEqual(
+      expect.arrayContaining(["/intelligence", "/trips"])
+    );
+  });
+
   it("matches workflow questions before port keywords like barge", () => {
     const workflow = ask("Explain the pit-to-barge workflow", "/ops-workflow");
     expect(workflow.intent).toBe("workflow");
@@ -260,6 +283,7 @@ describe("route metadata", () => {
     expect(routeLabelForPath("/field-checks")).toBe("Field Checks");
     expect(routeLabelForPath("/port/")).toBe("Port & Barge");
     expect(routeLabelForPath("/ai-governance")).toBe("AI Governance");
+    expect(routeLabelForPath("/intelligence")).toBe("Ops Intelligence");
     expect(routeLabelForPath(undefined)).toBe("Shift Dashboard");
   });
 
@@ -270,6 +294,9 @@ describe("route metadata", () => {
     expect(suggestionsForRoute("/port")).toContain("What is the demurrage exposure?");
     expect(suggestionsForRoute("/ai-governance")).toContain(
       "What guardrails protect the AI assistant?"
+    );
+    expect(suggestionsForRoute("/intelligence")).toContain(
+      "Which unit should I service first?"
     );
     expect(suggestionsForRoute("/unknown")).toContain("Summarize this shift");
   });

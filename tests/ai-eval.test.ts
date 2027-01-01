@@ -4,8 +4,8 @@ import { AI_EVAL_CASES, runAiEvalSuite } from "@/lib/ai-eval";
 describe("AI evaluation suite", () => {
   const result = runAiEvalSuite();
 
-  it("runs at least 28 deterministic cases", () => {
-    expect(AI_EVAL_CASES.length).toBeGreaterThanOrEqual(28);
+  it("runs at least 31 deterministic cases", () => {
+    expect(AI_EVAL_CASES.length).toBeGreaterThanOrEqual(31);
     expect(result.total).toBe(AI_EVAL_CASES.length);
   });
 
@@ -37,6 +37,9 @@ describe("AI evaluation suite", () => {
     expect(ids.has("ai_governance_reference")).toBe(true);
     expect(ids.has("field_check_latest_fail")).toBe(true);
     expect(ids.has("port_draft_survey_risk")).toBe(true);
+    expect(ids.has("predictive_maintenance_priority")).toBe(true);
+    expect(ids.has("production_target_gap")).toBe(true);
+    expect(ids.has("hauling_bottleneck_recovery")).toBe(true);
   });
 
   it("reports per-case checks for each evaluation", () => {

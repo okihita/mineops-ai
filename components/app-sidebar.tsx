@@ -14,6 +14,7 @@ import {
   SettingsIcon,
   ShipIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   TruckIcon,
   WorkflowIcon,
   WrenchIcon,
@@ -68,6 +69,11 @@ const MAIN_NAV: NavItem[] = [
     href: "/maintenance",
     icon: WrenchIcon,
     badge: "openWorkOrders",
+  },
+  {
+    title: "Ops Intelligence",
+    href: "/intelligence",
+    icon: SparklesIcon,
   },
 ];
 

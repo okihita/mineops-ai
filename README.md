@@ -25,12 +25,12 @@ Nusantara.
 
 | JD area | What is in this repo |
 |---|---|
-| Full-stack delivery | Next.js 16 + React 19 + TypeScript, 20 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
+| Full-stack delivery | Next.js 16 + React 19 + TypeScript, 21 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
 | Mining domain | Shift dashboard (MT vs target, active fleet, L/MT vs flag limit, cycle time), hauling ledger, fuel variance & cost, P2H pre-start checks with photo evidence, work-order queue + preventive schedule, port stockpile / quality / laycan / demurrage, staged barge workflow, pit-to-barge reference |
-| AI Management | Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 28-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
+| AI Management | **Ops Intelligence** explainable predictive-maintenance scoring + hauling/production recovery simulator + model card, Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 31-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
 | Auth, RBAC & security | Signed HTTP-only JWT sessions, server-side page gate (`proxy.ts`), 3 field roles with permission matrix enforced in every write route, rate-limited demo reset, security headers, image MIME/size validation |
 | Evidence & UX | Mobile-first P2H check dialog, camera capture + client-side image compression, required photo per failed item, automatic work order with safety-critical priority, authenticated attachment endpoint, light/dark theme, docked assistant on desktop + sheet/mobile |
-| Testing & DevOps | 36 unit tests (Vitest) across RBAC, KPI engine, P2H templates, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
+| Testing & DevOps | 44 unit tests (Vitest) across RBAC, KPI engine, P2H templates, Ops Intelligence, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
 
 ## Architecture
 
@@ -60,6 +60,11 @@ flowchart LR
   `BLOB_READ_WRITE_TOKEN` is configured, otherwise falls back to Postgres
   `bytea`. Images are served through `/api/attachments/[id]/content`, which
   requires a signed session.
+- **Operations Intelligence:** `GET /api/intelligence` computes the shift's
+  maintenance risk, route efficiency and recovery plan server-side from Postgres
+  using the pure `lib/ops-intelligence.ts` baseline; `POST /api/intelligence`
+  records the assessment in `ai_events`. The page shows every driver, weight,
+  limitation and the model card — no trained ML model is claimed.
 
 ## Demo Access & RBAC
 
@@ -85,15 +90,16 @@ Permissions are defined once in `lib/rbac.ts`: `trip:create`,
 | Route | What it does |
 |---|---|
 | `/login` | One-click demo personas with role descriptions; session refresh |
-| `/` | Shift Dashboard: KPI strip, 6 workspace cards (Field Checks, Fleet, Trips, Port, Fuel, Maintenance), AI Shift Analyst |
+| `/` | Shift Dashboard: KPI strip, Operations Intelligence snapshot, 6 workspace cards (Field Checks, Fleet, Trips, Port, Fuel, Maintenance), AI Shift Analyst |
 | `/field-checks` | P2H pre-start inspections: summary counts, evidence cards with photos, verify → close workflow, auto-raised work orders. **New field check** opens a mobile-first dialog that adapts the checklist to Dump Truck / Excavator / Dozer; failed items require a note + photo |
 | `/fleet` | Search/filter roster, unit detail sheet with fuel variance, service hours, recent trips, field checks and work orders |
 | `/trips` | Hauling ledger (10/page, filters, CSV, manual trip logging at the top, per-trip diesel price snapshot for cost) |
 | `/port` | Jetty control room: stockpile/crushed/weighed/loaded MT, product quality (GAR, TM, ash, sulphur), draft-survey variance warning, barge queue with laycan + demurrage, one-step-at-a-time status workflow |
 | `/fuel` | L/MT vs baseline flags, route cost, fuel-issue ledger with optional pressure-test/receipt photo upload |
 | `/maintenance` | Work-order queue (create, status transitions) and preventive schedule sorted by engine hours |
+| `/intelligence` | **Ops Intelligence:** explainable predictive-maintenance risk scores with driver weights, route efficiency + fuel variance, what-if recovery simulator (idle → MT, fuel excess → Rp), ranked optimization playbook, AI ops brief (copy / log to `ai_events`), model card and honest limitations |
 | `/ops-workflow` | Pit-to-barge reference with two Mermaid diagrams, stage cards, support lanes and KPI triggers |
-| `/ai-governance` | **Manager-only:** AI telemetry stats, active governance controls, live 28-case eval suite, saved runs, recent AI events with thumbs feedback |
+| `/ai-governance` | **Manager-only:** AI telemetry stats, active governance controls, live 31-case eval suite, saved runs, recent AI events with thumbs feedback |
 | `/settings` | Diesel price benchmark (Manager-only write), appearance, dataset stats and guarded demo reset (Manager-only, 10 s rate limit) |
 
 Tanya Ops is docked on the right at ≥1280 px, collapses to a rail, and becomes
@@ -128,29 +134,37 @@ Schema and demo seed live in `db/migrations/0001_init.sql` and
   injection, secret/env requests and SQL-style asks return a scope refusal;
   imperative write requests return a read-only action guard with deep-links to
   the correct workspace instead of performing the write.
-- **Telemetry:** `/api/ask` and `/api/analyze` require a session and insert an
-  `ai_events` row (`actor`, `route`, `question`, `intent`, `provider`, `model`,
-  `latency_ms`, `tokens`, `cost_usd`, `refusal`). Feedback updates `helpful` and
-  writes an audit row.
+- **Telemetry:** `/api/ask`, `/api/analyze` and `POST /api/intelligence` require
+  a session and insert an `ai_events` row (`actor`, `route`, `question`,
+  `intent`, `provider`, `model`, `latency_ms`, `tokens`, `cost_usd`, `refusal`).
+  Feedback updates `helpful` and writes an audit row.
 - **Cost control:** external Gemini for the Shift Analyst only runs when
   `AI_LLM_ENABLED=true` **and** `GEMINI_API_KEY` are both set server-side;
   token usage and estimated USD cost are logged and failures fall back to the
   local engine. Neither variable is configured for this demo.
-- **Evaluation:** `lib/ai-eval.ts` defines 28 deterministic cases covering
-  routing, answers, P2H evidence, port/barge answers, governance reference and
-  scope/action refusals. `GET /api/ai/evals` runs them live;
-  `POST /api/ai/evals` (Manager-only `ai:evaluate`) persists a run to
-  `ai_eval_runs`. CLI: `npm run eval:ai`.
+- **Evaluation:** `lib/ai-eval.ts` defines 31 deterministic cases covering
+  routing, answers, P2H evidence, port/barge answers, predictive-maintenance
+  priority, hauling recovery, governance reference and scope/action refusals.
+  `GET /api/ai/evals` runs them live; `POST /api/ai/evals` (Manager-only
+  `ai:evaluate`) persists a run to `ai_eval_runs`. CLI: `npm run eval:ai`.
+- **Ops Intelligence baseline:** `lib/ops-intelligence.ts` is an explainable
+  weighted heuristic (service hours, fuel variance, work orders, P2H failures,
+  idle and cycle time) capped at 100, not a calibrated failure probability.
+  Idle-to-MT and fuel-excess figures are transparent capacity equivalents. The
+  `/intelligence` model card lists inputs, weights, limitations, evaluation
+  gates and the data needed (6–12 months of outcomes) before training a real
+  survival/classification model.
 
 ## Testing & CI
 
 ```bash
-npm run check    # tsc --noEmit + eslint + 36 Vitest tests + 28/28 AI eval
+npm run check    # tsc --noEmit + eslint + 44 Vitest tests + 31/31 AI eval
 npm run verify   # check + production build
 ```
 
-- 5 test files / 36 tests: RBAC matrix, KPI engine, P2H checklist templates,
-  assistant parsing/answer/guards, AI eval suite invariants.
+- 6 test files / 44 tests: RBAC matrix, KPI engine, P2H checklist templates,
+  Ops Intelligence risk/recovery model, assistant parsing/answer/guards, AI
+  eval suite invariants.
 - `.github/workflows/ci.yml` runs install → typecheck → lint → tests →
   `eval:ai` → `next build` on pushes/PRs to `develop` and `main`.
 - Production build is verified with no env files present; API routes are
@@ -206,7 +220,10 @@ used by migration/seed scripts; the app uses pooled `DATABASE_URL`.
 - **AI:** the deterministic engine answers the known operational intents and
   refuses unknown asks; external LLM phrasing/vision OCR is intentionally gated
   off. Human review remains mandatory for evidence verification and work orders.
+  Ops Intelligence is an explainable expert-weighted baseline, not a trained ML
+  model — no claim of calibrated failure probabilities.
 - **Not yet built:** Docker/self-hosting image, Playwright browser E2E, PDF
-  weighbridge/barge ticket ingestion and predictive maintenance models.
+  weighbridge/barge ticket ingestion and a trained predictive-maintenance model
+  (the `/intelligence` model card documents the data and evaluation path).
 - All operational data, people, photos and company context are **fictional**;
   this is a portfolio proof-of-work, not a production system for any company.
