@@ -26,8 +26,30 @@ export type AdjustmentReason = (typeof ADJUSTMENT_REASONS)[number];
 export const MAX_ADJUSTMENT_MT = 5000;
 const MAX_NOTE_LENGTH = 500;
 
+export const QUALITY_SAMPLE_SOURCES = [
+  "ROM",
+  "Stockpile",
+  "Barge loading",
+] as const;
+export type QualitySampleSource = (typeof QUALITY_SAMPLE_SOURCES)[number];
+
+/** Input guardrails for manually recorded coal quality samples. */
+export const QUALITY_INPUT_LIMITS = {
+  garMin: 2000,
+  garMax: 6500,
+  moistureMin: 5,
+  moistureMax: 45,
+  ashMin: 1,
+  ashMax: 25,
+  sulphurMin: 0.05,
+  sulphurMax: 3,
+  referenceMin: 2,
+  referenceMax: 40,
+  notesMax: 500,
+  futureSkewMinutes: 10,
+} as const;
+
 export type StockpileMovementType = "Opening" | "Receipt" | "Load" | "Adjustment";
-export type QualitySampleSource = "ROM" | "Stockpile" | "Barge loading";
 
 export interface StockpileMovement {
   id: string;
@@ -131,6 +153,32 @@ export type StockpileAdjustmentValidation =
   | { ok: true; nextStockpileMT: number; deltaMT: number; note: string }
   | { ok: false; error: string };
 
+export interface QualitySampleInput {
+  sampledAt: string;
+  sampleSource: string;
+  reference: string;
+  garKcal: number;
+  moisturePct: number;
+  ashPct: number;
+  sulphurPct: number;
+  notes: string;
+}
+
+export interface NormalizedQualitySample {
+  sampledAt: string;
+  sampleSource: QualitySampleSource;
+  reference: string;
+  garKcal: number;
+  moisturePct: number;
+  ashPct: number;
+  sulphurPct: number;
+  notes: string;
+}
+
+export type QualitySampleValidation =
+  | { ok: true; sample: NormalizedQualitySample }
+  | { ok: false; error: string };
+
 function round(value: number, digits = 2): number {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
@@ -177,6 +225,124 @@ export function validateStockpileAdjustment(
     };
   }
   return { ok: true, nextStockpileMT, deltaMT: roundedDelta, note };
+}
+
+function parseNumberValue(value: number): boolean {
+  return Number.isFinite(value);
+}
+
+function hasAtMostTwoDecimals(value: number): boolean {
+  return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+}
+
+export function validateQualitySampleInput(
+  input: QualitySampleInput,
+  nowMs: number = Date.now()
+): QualitySampleValidation {
+  const limits = QUALITY_INPUT_LIMITS;
+  const sampledAtMs = Date.parse(input.sampledAt);
+  if (!input.sampledAt.trim() || Number.isNaN(sampledAtMs)) {
+    return {
+      ok: false,
+      error: "Sampling time must be a valid date-time (ISO with zone or WITA local time).",
+    };
+  }
+  if (sampledAtMs > nowMs + limits.futureSkewMinutes * 60_000) {
+    return {
+      ok: false,
+      error: "Sampling time cannot be more than 10 minutes in the future.",
+    };
+  }
+  if (
+    !(QUALITY_SAMPLE_SOURCES as readonly string[]).includes(input.sampleSource)
+  ) {
+    return {
+      ok: false,
+      error: "Sample source must be ROM, Stockpile or Barge loading.",
+    };
+  }
+  const reference = input.reference.trim();
+  if (reference.length < limits.referenceMin) {
+    return {
+      ok: false,
+      error: "Enter a sample reference (at least 2 characters).",
+    };
+  }
+  if (reference.length > limits.referenceMax) {
+    return {
+      ok: false,
+      error: "Keep the sample reference under 40 characters.",
+    };
+  }
+  if (!parseNumberValue(input.garKcal)) {
+    return {
+      ok: false,
+      error: "Enter a GAR value between 2,000 and 6,500 kcal/kg.",
+    };
+  }
+  if (
+    !Number.isInteger(input.garKcal) ||
+    input.garKcal < limits.garMin ||
+    input.garKcal > limits.garMax
+  ) {
+    return {
+      ok: false,
+      error: "GAR must be a whole number between 2,000 and 6,500 kcal/kg.",
+    };
+  }
+  if (!parseNumberValue(input.moisturePct) || !hasAtMostTwoDecimals(input.moisturePct)) {
+    return {
+      ok: false,
+      error: "Moisture must be a number with up to two decimals.",
+    };
+  }
+  if (input.moisturePct < limits.moistureMin || input.moisturePct > limits.moistureMax) {
+    return {
+      ok: false,
+      error: "Moisture must be between 5% and 45%.",
+    };
+  }
+  if (!parseNumberValue(input.ashPct) || !hasAtMostTwoDecimals(input.ashPct)) {
+    return {
+      ok: false,
+      error: "Ash must be a number with up to two decimals.",
+    };
+  }
+  if (input.ashPct < limits.ashMin || input.ashPct > limits.ashMax) {
+    return { ok: false, error: "Ash must be between 1% and 25%." };
+  }
+  if (
+    !parseNumberValue(input.sulphurPct) ||
+    !hasAtMostTwoDecimals(input.sulphurPct)
+  ) {
+    return {
+      ok: false,
+      error: "Sulphur must be a number with up to two decimals.",
+    };
+  }
+  if (
+    input.sulphurPct < limits.sulphurMin ||
+    input.sulphurPct > limits.sulphurMax
+  ) {
+    return { ok: false, error: "Sulphur must be between 0.05% and 3%." };
+  }
+  const notes = input.notes.trim();
+  if (notes.length > limits.notesMax) {
+    return { ok: false, error: "Keep sample remarks under 500 characters." };
+  }
+  return {
+    ok: true,
+    sample: {
+      sampledAt: new Date(sampledAtMs).toISOString(),
+      sampleSource: input.sampleSource as QualitySampleSource,
+      reference,
+      garKcal: input.garKcal,
+      moisturePct: input.moisturePct,
+      ashPct: input.ashPct,
+      sulphurPct: input.sulphurPct,
+      notes,
+    },
+  };
 }
 
 export function assessCoalQuality(

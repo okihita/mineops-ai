@@ -366,6 +366,12 @@ const GUIDES: Record<string, GuidePlan> = {
         detail:
           "Record adjustment is enabled for Ops Planner and Manager (port:update). Enter a signed delta within ±5,000 MT, a reason and note; the dialog previews the new balance. Posting locks port_metrics, updates stockpile_mt, appends an Adjustment movement and writes audit_log in one transaction; negative balances and invalid notes are rejected.",
       },
+      {
+        id: "sample",
+        label: "Record a coal quality sample",
+        detail:
+          "Record sample (Ops Planner / Manager · port:update) captures a manual lab result: reference, WITA sampling time, source (ROM, Stockpile or Barge loading), GAR kcal/kg, total moisture, ash, sulphur and optional remarks. The dialog previews the four illustrative export-spec checks live before saving; validation bounds (GAR 2,000–6,500 whole number, moisture 5–45%, ash 1–25%, sulphur 0.05–3%, ≤10 min future skew) mirror POST /api/stockpile/samples. Saving writes coal_quality_samples and audit_log in one transaction without changing the stockpile balance; the trend, latest-sample card and spec compliance refresh immediately.",
+      },
     ],
   },
   "/audit": {
