@@ -216,6 +216,43 @@ describe("answerOpsQuestion", () => {
     expect(governance.answer).toContain("ai_events");
   });
 
+  it("checks coal quality against illustrative export specs", () => {
+    const pass = ask(
+      "Is the latest coal quality sample within export spec?",
+      "/stockpile"
+    );
+    expect(pass.intent).toBe("quality_spec");
+    expect(pass.answer).toContain("4/4 illustrative export specs pass");
+    expect(pass.answer).toContain("GAR: 4,210 kcal/kg");
+    expect(pass.answer).toContain("illustrative demo specs");
+    expect(pass.answer).not.toContain("ADB");
+    expect(pass.actions.map((action) => action.href)).toContain("/stockpile");
+
+    const breach = ask(
+      "Check GAR, moisture, ash and sulphur against export spec",
+      "/stockpile",
+      {
+        portMetrics: {
+          ...PORT_METRICS,
+          qualityGAR: 4100,
+          moisturePct: 31.2,
+          ashPct: 7.4,
+          sulphurPct: 0.9,
+        },
+      }
+    );
+    expect(breach.intent).toBe("quality_spec");
+    expect(breach.answer).toContain("0/4 pass — 4 breaches");
+    expect(breach.answer).toContain("Flag blending");
+    expect(breach.answer).toContain("BREACH");
+
+    const noMetrics = ask("Is the latest quality sample within spec?", "/stockpile", {
+      portMetrics: null,
+    });
+    expect(noMetrics.intent).toBe("quality_spec");
+    expect(noMetrics.answer).toContain("No coal quality readings");
+  });
+
   it("answers predictive maintenance priority and production recovery from the shared baseline", () => {
     const maint = ask("Which unit should I service first?", "/intelligence");
     expect(maint.intent).toBe("predictive_maintenance");
@@ -329,6 +366,9 @@ describe("route metadata", () => {
     expect(suggestionsForRoute("/stockpile")).toContain(
       "What is the stockpile balance?"
     );
+    expect(suggestionsForRoute("/stockpile")).toContain(
+      "Is the latest quality sample within spec?"
+    );
     expect(suggestionsForRoute("/weighbridge")).toContain(
       "Summarize this shift"
     );
@@ -342,6 +382,7 @@ describe("route metadata", () => {
   });
 
   it("maps intents to human labels", () => {
+    expect(intentLabel("quality_spec")).toBe("Coal quality spec");
     expect(intentLabel("field_checks")).toBe("Field checks");
     expect(intentLabel("port")).toBe("Port & barge");
     expect(intentLabel("unknown_intent")).toBe("General");

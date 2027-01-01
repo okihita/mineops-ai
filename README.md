@@ -27,7 +27,7 @@ Nusantara.
 |---|---|
 | Full-stack delivery | Next.js 16 + React 19 + TypeScript, 30 API route handlers, Neon Postgres schema + transactional writes, zod validation, audit log, deployed live |
 | Mining domain | Shift dashboard (MT vs target, active fleet, L/MT vs flag limit, cycle time), hauling ledger, fuel variance & cost, P2H pre-start checks with photo evidence, work-order queue + preventive schedule, port stockpile / quality / laycan / demurrage, staged barge workflow, pit-to-barge reference |
-| AI Management | **Ops Intelligence** explainable predictive-maintenance scoring + hauling/production recovery simulator + model card, Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 32-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
+| AI Management | **Ops Intelligence** explainable predictive-maintenance scoring + hauling/production recovery simulator + model card, Tanya Ops read-only assistant, AI Shift Analyst, scope/action/prompt-injection guards, per-call `ai_events` telemetry, thumbs feedback, model/cost kill switch, 34-case deterministic eval suite stored in `ai_eval_runs`, Manager-only governance dashboard |
 | Auth, RBAC & security | Signed HTTP-only JWT sessions, server-side page gate (`proxy.ts`), 3 field roles with permission matrix enforced in every write route, rate-limited demo reset, security headers, image MIME/size validation |
 | Closed-loop workflow | **Action Center** (`/actions`, authenticated `GET/PATCH /api/actions`): exceptions re-derived from live unit state, Ops Intelligence baseline drivers, open P2H evidence, shipment demurrage and port survey variance; prioritized Critical/High/Watch; suggested owner, assignee (3 demo users), acknowledge → resolve-with-note → reopen transitions with domain RBAC and audit log (`ops_actions` + `audit_log`); resolving never mutates KPIs/work orders |
 | Reporting & handover | 7/30-day performance trends from `daily_kpis` (production vs target, fuel L/MT vs 0.66 limit, shift-lane comparison, daily log + CSV); deterministic server-built shift handover (priority actions, maintenance watchlist, outstanding WOs/P2H/shipments, sign-off lines) with Copy handover and A4 Print / Save PDF via print CSS; authenticated `/api/reports`. **Digital handover sign-off** (`/api/handovers`, `shift_handovers`) lets Planner/Manager publish an immutable snapshot with priorities and a derived headline, supersede an unacknowledged revision, and lets another persona with `trip:create` acknowledge and lock it (preparer cannot self-acknowledge); every publish, supersede and acknowledgement writes `audit_log`; **View snapshot** inspector (active card + history rows) renders the immutable stored JSONB payload read-only — headline, KPI tiles, priority actions, prepared/acknowledgement notes, collapsible raw JSON — with **Copy JSON** and **Download JSON** (`mineops-handover-<shift>-<date>-<id>.json`). `GET /api/handovers` includes the snapshot; publish/ack writes unchanged |
@@ -37,7 +37,7 @@ Nusantara.
 | Audit trail | **Audit Trail** (`/audit`, `GET /api/audit`): read-only searchable append-only log; literal-safe search across actor, action, entity type/ID and metadata JSON; action-category filter, 20/50/100 pagination, event details dialog with pretty JSON + UTC/WITA timestamps, Copy JSON, filtered CSV export up to 1,000 rows; `lib/audit-trail.ts` + 5 tests. |
 | Command palette & global search | **Global search** in the header and with **⌘K / Ctrl+K**: a command palette that ranks workspace pages client-side by title, description and aliases (permission-gated pages hidden for roles without access) and searches live records through authenticated `GET /api/search?q=` across equipment, work orders, P2H field checks, weighbridge tickets, hauling trips, barge shipments, stockpile movements and coal quality samples — escaped ILIKE patterns, at most five results per group, zod-bounded query, 401 unauth / 400 over-length. Keyboard ↑/↓/Enter/Esc, grouped result cards with title + metadata + subtitle, visible scrollbar, loading/error/empty states and a touch-friendly mobile footer. Selecting an equipment, ticket or trip result deep-links into `/fleet`, `/weighbridge` or `/trips` with `?q=` pre-applied by `UrlFilterSync` so the target row is already filtered. Pure `lib/command-palette.ts` + 6 tests. |
 | Evidence & UX | Installable **PWA** (manifest, icons, service worker app shell + offline fallback), mobile-first P2H dialog with camera capture and client-side compression, **IndexedDB offline P2H queue** with automatic reconnect sync, Web Locks cross-tab serialization and `clientRequestId` idempotency, required photo per failed item, automatic work order with safety-critical priority, authenticated attachment endpoint, light/dark theme, docked assistant on desktop + sheet/mobile |
-| Testing & DevOps | 107 unit tests (Vitest, 15 files) across RBAC, KPI engine, P2H templates, Ops Intelligence, offline queue idempotency, Action Center exception derivation and RBAC mapping, stockpile reconciliation/quality spec validation/manual sample intake validation, weighbridge intake, dispatch lane/recommendation logic, handover sign-off validation, audit trail formatting/search/export, command palette page ranking/role filtering/search group flattening, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
+| Testing & DevOps | 108 unit tests (Vitest, 15 files) across RBAC, KPI engine, P2H templates, Ops Intelligence, offline queue idempotency, Action Center exception derivation and RBAC mapping, stockpile reconciliation/quality spec validation/manual sample intake validation, weighbridge intake, dispatch lane/recommendation logic, handover sign-off validation, audit trail formatting/search/export, command palette page ranking/role filtering/search group flattening, assistant guards & eval suite, AI eval CLI, GitHub Actions CI, production build verified with no environment variables at build time |
 
 ## Architecture
 
@@ -132,7 +132,7 @@ Permissions are defined once in `lib/rbac.ts`: `trip:create`,
 | `/intelligence` | **Ops Intelligence:** explainable predictive-maintenance risk scores with driver weights, route efficiency + fuel variance, what-if recovery simulator (idle → MT, fuel excess → Rp), ranked optimization playbook, AI ops brief (copy / log to `ai_events`), model card and honest limitations |
 | `/audit` | **Audit Trail:** read-only append-only audit log explorer: summary stats, search across actor/action/entity/metadata, action-category and page-size filters, event stream with metadata preview and Details dialog (pretty JSON, Copy JSON, UTC + WITA timestamps), pagination and filtered CSV export |
 | `/ops-workflow` | Pit-to-barge reference with two Mermaid diagrams, stage cards, support lanes and KPI triggers |
-| `/ai-governance` | **Manager-only:** AI telemetry stats, active governance controls, live 32-case eval suite, saved runs, recent AI events with thumbs feedback |
+| `/ai-governance` | **Manager-only:** AI telemetry stats, active governance controls, live 34-case eval suite, saved runs, recent AI events with thumbs feedback |
 | `/settings` | Diesel price benchmark (Manager-only write), appearance, **Field-ready PWA card** (install state, offline queue count, install guidance), dataset stats and guarded demo reset (Manager-only, 10 s rate limit) |
 
 Press **⌘K / Ctrl+K** (or the header **Search** button) anywhere to open the
@@ -191,9 +191,15 @@ seed/manual/import, optional batch FK, indexes for time/shift/batch); `0006` add
   `AI_LLM_ENABLED=true` **and** `GEMINI_API_KEY` are both set server-side;
   token usage and estimated USD cost are logged and failures fall back to the
   local engine. Neither variable is configured for this demo.
-- **Evaluation:** `lib/ai-eval.ts` defines 32 deterministic cases covering
-  routing, answers, P2H evidence, port/barge answers, predictive-maintenance
+- **Evaluation:** `lib/ai-eval.ts` defines **34 deterministic cases** covering
+  routing, answers, P2H evidence, port/barge answers, coal-quality spec
+  pass/breakdown against illustrative thresholds, predictive-maintenance
   priority, hauling recovery, governance reference and scope/action refusals.
+  Tanya has a dedicated `quality_spec` intent: it checks the active port quality
+  snapshot (GAR kcal/kg, total moisture, ash, sulphur) against `COAL_SPEC`,
+  reports PASS/BREACH with headroom/shortfall per check, verdict count and
+  blending guidance on breach, cites illustrative thresholds, links to
+  `/stockpile`, and never claims a live lab feed or ADB values.
   `GET /api/ai/evals` runs them live; `POST /api/ai/evals` (Manager-only
   `ai:evaluate`) persists a run to `ai_eval_runs`. CLI: `npm run eval:ai`.
 - **Ops Intelligence baseline:** `lib/ops-intelligence.ts` is an explainable
@@ -207,12 +213,12 @@ seed/manual/import, optional batch FK, indexes for time/shift/batch); `0006` add
 ## Testing & CI
 
 ```bash
-npm run check    # tsc --noEmit + eslint + 107 Vitest tests + 32/32 AI eval
+npm run check    # tsc --noEmit + eslint + 108 Vitest tests + 34/34 AI eval
 npm run verify   # check + production build
 ```
 
-- 15 test files / 107 tests: RBAC matrix, KPI engine, P2H checklist templates,
-  Offline queue record/FormData/idempotency/network classification, offline assistant answer, reporting aggregation + shift handover, Action Center derivation/state merge/permission mapping, stockpile ledger reconciliation/window filtering/spec assessment/adjustment validation/manual quality sample validation, weighbridge snapshot reconciliation + ticket validation + CSV parsing/preview/duplicate/cap tests, dispatch lane snapshot/cycle transitions/recommendation scoring/role guards, handover note/acknowledgement validation and WITA date formats, audit trail category/label/WITA/CSV/pagination helpers, command palette page ranking/role filtering/query normalization/group flattening/truncation, Ops Intelligence risk/recovery model, assistant parsing/answer/guards, AI eval suite invariants.
+- 15 test files / 108 tests: RBAC matrix, KPI engine, P2H checklist templates,
+  Offline queue record/FormData/idempotency/network classification, offline assistant answer, reporting aggregation + shift handover, Action Center derivation/state merge/permission mapping, stockpile ledger reconciliation/window filtering/spec assessment/adjustment validation/manual quality sample validation, weighbridge snapshot reconciliation + ticket validation + CSV parsing/preview/duplicate/cap tests, dispatch lane snapshot/cycle transitions/recommendation scoring/role guards, handover note/acknowledgement validation and WITA date formats, audit trail category/label/WITA/CSV/pagination helpers, command palette page ranking/role filtering/query normalization/group flattening/truncation, Ops Intelligence risk/recovery model, assistant parsing/answer/guards, coal-quality spec answers and PASS/BREACH/no-metrics paths, AI eval suite invariants (34/34).
 - `.github/workflows/ci.yml` runs install → typecheck → lint → tests →
   `eval:ai` → `next build` on pushes/PRs to `develop` and `main`.
 - Production build is verified with no env files present; API routes are

@@ -9,6 +9,7 @@ import {
   type ShiftId,
 } from "./fleet-data";
 import { buildOpsIntelligence } from "./ops-intelligence";
+import { COAL_SPEC } from "./stockpile";
 
 export interface AskAction {
   label: string;
@@ -160,6 +161,7 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
     case "/stockpile":
       return [
         "What is the stockpile balance?",
+        "Is the latest quality sample within spec?",
         "Show port and quality status",
         "What needs attention before handover?",
       ];
@@ -415,12 +417,93 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
     return {
       intent: "workflow",
       answer:
-        "The pit-to-barge workflow moves through eight dependent stages:\n\n1. Mine planning & survey — dig plan and target MT\n2. Overburden stripping — expose the coal seams\n3. Drilling & blasting — fracture rock for loading\n4. Coal excavation & loading — excavators load dump trucks\n5. Hauling — pit to ROM stockpile or jetty\n6. ROM stockpile & crushing — blend and size the coal\n7. Weighbridge & quality sampling — net tonnes and GAR/ADB quality\n8. Jetty & barge dispatch — load barges for shipment\n\nWorkshop, fuel management and shift control run across every stage. Field records (trips, MT, litres, idle minutes, engine hours) feed the KPI engine, the AI Shift Analyst and the next handover.",
+        "The pit-to-barge workflow moves through eight dependent stages:\n\n1. Mine planning & survey — dig plan and target MT\n2. Overburden stripping — expose the coal seams\n3. Drilling & blasting — fracture rock for loading\n4. Coal excavation & loading — excavators load dump trucks\n5. Hauling — pit to ROM stockpile or jetty\n6. ROM stockpile & crushing — blend and size the coal\n7. Weighbridge & quality sampling — net tonnes and GAR, total moisture, ash and sulphur quality\n8. Jetty & barge dispatch — load barges for shipment\n\nWorkshop, fuel management and shift control run across every stage. Field records (trips, MT, litres, idle minutes, engine hours) feed the KPI engine, the AI Shift Analyst and the next handover.",
       scopeLabel: "Reference · Ops Workflow",
       actions: [
         { label: "Open Ops Workflow", href: "/ops-workflow" },
         { label: "Open Shift Dashboard", href: "/" },
       ],
+    };
+  }
+
+  // 1b. Coal quality vs illustrative export specs
+  const wantsQualitySpec =
+    /\b(export spec|quality spec|spec compliance|within (the )?spec|quick spec|coal quality|latest (quality )?sample|quality sample|gar (threshold|floor|spec)|quality breaches?)\b/i.test(
+      q
+    ) ||
+    (/\b(gar|quality)\b/i.test(q) &&
+      /\b(spec|threshold|floor|breach|pass|passes|within|compliant|compliance)\b/i.test(q)) ||
+    (/\b(moisture|ash|sulphur)\b/i.test(q) &&
+      /\b(spec|threshold|limit|quality|sample|within|pass)\b/i.test(q));
+  if (wantsQualitySpec) {
+    const metrics = snapshot.portMetrics ?? null;
+    if (!metrics) {
+      return {
+        intent: "quality_spec",
+        answer:
+          "No coal quality readings are available in this workspace snapshot yet.\n\nPort metrics carry GAR kcal/kg, total moisture, ash and sulphur against illustrative export specs; open Stockpile & Quality for the latest recorded samples and trend.",
+        scopeLabel: "Reference · Quality vs export spec",
+        actions: [{ label: "Open Stockpile & Quality", href: "/stockpile" }],
+      };
+    }
+    const fmtValue = (value: number) =>
+      Number.isInteger(value)
+        ? value.toLocaleString("en-US")
+        : Number(value.toFixed(2)).toString();
+    const checks = [
+      {
+        label: "GAR",
+        actual: `${metrics.qualityGAR.toLocaleString("en-US")} kcal/kg`,
+        rule: `≥ ${COAL_SPEC.garMin.toLocaleString("en-US")} kcal/kg`,
+        pass: metrics.qualityGAR >= COAL_SPEC.garMin,
+        margin: `${fmtValue(Math.abs(metrics.qualityGAR - COAL_SPEC.garMin))} kcal/kg`,
+      },
+      {
+        label: "Total moisture",
+        actual: `${fmtValue(metrics.moisturePct)}%`,
+        rule: `≤ ${fmtValue(COAL_SPEC.moistureMax)}%`,
+        pass: metrics.moisturePct <= COAL_SPEC.moistureMax,
+        margin: `${fmtValue(Math.abs(COAL_SPEC.moistureMax - metrics.moisturePct))} pts`,
+      },
+      {
+        label: "Ash",
+        actual: `${fmtValue(metrics.ashPct)}%`,
+        rule: `≤ ${fmtValue(COAL_SPEC.ashMax)}%`,
+        pass: metrics.ashPct <= COAL_SPEC.ashMax,
+        margin: `${fmtValue(Math.abs(COAL_SPEC.ashMax - metrics.ashPct))} pts`,
+      },
+      {
+        label: "Sulphur",
+        actual: `${fmtValue(metrics.sulphurPct)}%`,
+        rule: `≤ ${fmtValue(COAL_SPEC.sulphurMax)}%`,
+        pass: metrics.sulphurPct <= COAL_SPEC.sulphurMax,
+        margin: `${fmtValue(Math.abs(COAL_SPEC.sulphurMax - metrics.sulphurPct))} pts`,
+      },
+    ];
+    const passed = checks.filter((check) => check.pass).length;
+    const failed = checks.filter((check) => !check.pass);
+    const lines = checks.map(
+      (check) =>
+        `• ${check.label}: ${check.actual} vs ${check.rule} — ${
+          check.pass ? "PASS" : "BREACH"
+        } (${check.margin} ${check.pass ? "headroom" : "shortfall"})`
+    );
+    const verdict =
+      failed.length === 0
+        ? `Result: ${passed}/${checks.length} illustrative export specs pass.`
+        : `Result: ${passed}/${checks.length} pass — ${failed.length} breach${
+            failed.length === 1 ? "" : "es"
+          }: ${failed.map((check) => check.label).join(", ")}. Flag blending before the next barge loading window.`;
+    return {
+      intent: "quality_spec",
+      answer:
+        `Latest coal quality snapshot vs illustrative export specs:\n\n${lines.join("\n")}\n\n${verdict}\n\n` +
+        `Thresholds: GAR ≥ ${COAL_SPEC.garMin.toLocaleString("en-US")} kcal/kg, total moisture ≤ ${fmtValue(COAL_SPEC.moistureMax)}%, ash ≤ ${fmtValue(COAL_SPEC.ashMax)}%, sulphur ≤ ${fmtValue(COAL_SPEC.sulphurMax)}%. These are illustrative demo specs, not a real buyer contract.\n\n` +
+        "Values come from the active port quality snapshot; open Stockpile & Quality for sample-by-sample history and the GAR trend. Ops Planner or Manager can record a manual lab sample with a live spec preview — no live lab-instrument feed is connected.",
+      scopeLabel: `Quality · ${passed}/${checks.length} illustrative specs (${
+        snapshot.shiftId === "night" ? "Night" : "Day"
+      } snapshot)`,
+      actions: [{ label: "Open Stockpile & Quality", href: "/stockpile" }],
     };
   }
 
@@ -1131,6 +1214,7 @@ const INTENT_LABELS: Record<string, string> = {
   field_checks: "Field checks",
   offline_capture: "Offline capture",
   port: "Port & barge",
+  quality_spec: "Coal quality spec",
   ai_governance: "AI governance",
   trips: "Hauling trips",
   fleet: "Fleet status",

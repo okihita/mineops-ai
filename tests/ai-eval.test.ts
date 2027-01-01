@@ -4,8 +4,8 @@ import { AI_EVAL_CASES, runAiEvalSuite } from "@/lib/ai-eval";
 describe("AI evaluation suite", () => {
   const result = runAiEvalSuite();
 
-  it("runs at least 32 deterministic cases", () => {
-    expect(AI_EVAL_CASES.length).toBeGreaterThanOrEqual(32);
+  it("runs at least 34 deterministic cases", () => {
+    expect(AI_EVAL_CASES.length).toBeGreaterThanOrEqual(34);
     expect(result.total).toBe(AI_EVAL_CASES.length);
   });
 
