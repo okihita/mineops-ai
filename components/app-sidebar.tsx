@@ -7,6 +7,7 @@ import {
   ClipboardCheckIcon,
   FileBarChartIcon,
   FuelIcon,
+  LayersIcon,
   LayoutDashboard,
   ListChecksIcon,
   LogOutIcon,
@@ -65,6 +66,7 @@ const MAIN_NAV: NavItem[] = [
   { title: "Fleet & Units", href: "/fleet", icon: TruckIcon },
   { title: "Hauling Trips", href: "/trips", icon: RouteIcon },
   { title: "Port & Barge", href: "/port", icon: ShipIcon },
+  { title: "Stockpile & Quality", href: "/stockpile", icon: LayersIcon },
   { title: "Fuel & Cost", href: "/fuel", icon: FuelIcon },
   {
     title: "Equipment Maintenance",

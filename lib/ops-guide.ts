@@ -327,6 +327,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/stockpile": {
+    title: "Stockpile & Quality tour",
+    steps: [
+      {
+        id: "balance",
+        label: "Read the material balance",
+        detail:
+          "Stockpile on hand ties the ledger closing balance to port_metrics.stockpile_mt. Today's net movement compares crushed inflow with barge loading outflow; weighbridge and draft-survey cards show variance against illustrative tolerances (±1.5% / ±0.5%).",
+      },
+      {
+        id: "ledger",
+        label: "Follow the stockpile ledger",
+        detail:
+          "The ledger lists Opening, Receipt, Load and Adjustment movements newest first with signed tonnes and running balance; the balance path chart plots the same running balance. The seeded demo ledger closes at exactly 12,480 MT and uses no live weighbridge feed.",
+      },
+      {
+        id: "quality",
+        label: "Check coal quality against export spec",
+        detail:
+          "Spec compliance shows GAR ≥4,200 kcal/kg, total moisture ≤30%, ash ≤7% and sulphur ≤0.80 for the latest sample, with margins and Pass/Fail badges. The GAR trend marks samples below the floor; the table lists every sample in the window. Specs are illustrative, not a real buyer contract.",
+      },
+      {
+        id: "adjustment",
+        label: "Post a surveyed stockpile adjustment",
+        detail:
+          "Record adjustment is enabled for Ops Planner and Manager (port:update). Enter a signed delta within ±5,000 MT, a reason and note; the dialog previews the new balance. Posting locks port_metrics, updates stockpile_mt, appends an Adjustment movement and writes audit_log in one transaction; negative balances and invalid notes are rejected.",
+      },
+    ],
+  },
   "/actions": {
     title: "Action Center tour",
     steps: [
