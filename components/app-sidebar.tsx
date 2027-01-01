@@ -15,6 +15,7 @@ import {
   MessageSquareTextIcon,
   Pickaxe,
   RouteIcon,
+  ScrollTextIcon,
   SettingsIcon,
   ShipIcon,
   ShieldCheckIcon,
@@ -92,6 +93,7 @@ const MAIN_NAV: NavItem[] = [
 
 const BOTTOM_NAV: NavItem[] = [
   { title: "Reports & Handover", href: "/reports", icon: FileBarChartIcon },
+  { title: "Audit Trail", href: "/audit", icon: ScrollTextIcon },
   { title: "Ops Workflow", href: "/ops-workflow", icon: WorkflowIcon },
   {
     title: "AI Governance",
