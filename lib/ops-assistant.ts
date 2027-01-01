@@ -8,6 +8,7 @@ import {
   type MaintenanceOrder,
   type ShiftId,
 } from "./fleet-data";
+import { buildOpsIntelligence } from "./ops-intelligence";
 
 export interface AskAction {
   label: string;
@@ -96,6 +97,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/ai-governance": "AI Governance",
   "/fuel": "Fuel & Cost",
   "/maintenance": "Equipment Maintenance",
+  "/intelligence": "Ops Intelligence",
   "/ops-workflow": "Ops Workflow",
   "/settings": "Settings",
 };
@@ -146,7 +148,13 @@ export function suggestionsForRoute(pathname: string | undefined): string[] {
       return [
         "What are the maintenance risks?",
         "Show open work orders",
-        "Which units are near service?",
+        "Which unit should I service first?",
+      ];
+    case "/intelligence":
+      return [
+        "Which unit should I service first?",
+        "How do we close the target gap?",
+        "Where is the hauling bottleneck?",
       ];
     case "/ops-workflow":
       return [
@@ -303,6 +311,14 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
   if (guard) return guard;
 
   const has = (...terms: string[]) => terms.some((term) => q.includes(term));
+  const intelligenceForSnapshot = () =>
+    buildOpsIntelligence({
+      shiftId: snapshot.shiftId,
+      units,
+      workOrders,
+      fieldChecks: snapshot.fieldChecks ?? [],
+      dieselPrice,
+    });
 
   // 0. AI governance reference
   if (
@@ -495,6 +511,126 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
           : "All work orders on this dataset are resolved — the queue is clear."),
       scopeLabel,
       actions: [{ label: "Open Equipment Maintenance", href: "/maintenance" }],
+    };
+  }
+
+  // 3a. Predictive maintenance baseline (explainable weighted score)
+  if (
+    has(
+      "predictive maintenance",
+      "service first",
+      "which unit should i service",
+      "which unit to service",
+      "first to service",
+      "service priority",
+      "risk score",
+      "failure risk",
+      "asset risk",
+      "maintenance priority",
+      "maintenance intelligence",
+      "risk ranking",
+      "highest maintenance risk",
+      "which unit needs attention"
+    )
+  ) {
+    const intel = intelligenceForSnapshot();
+    const top = intel.maintenance[0];
+    if (!top) {
+      return {
+        intent: "predictive_maintenance",
+        answer:
+          "No units are in this shift roster, so there is no maintenance risk ranking to compute.",
+        scopeLabel: `Predictive baseline ${intel.model.version} · 0 units`,
+        actions: [{ label: "Open Ops Intelligence", href: "/intelligence" }],
+      };
+    }
+    const driverLines = top.drivers
+      .slice(0, 4)
+      .map((driver) => `• +${driver.points} ${driver.label} — ${driver.detail}`)
+      .join("\n");
+    const nextInQueue = intel.maintenance
+      .slice(1, 3)
+      .map(
+        (risk) =>
+          `• ${risk.unitId} (${risk.model}) — ${risk.band} ${risk.score}/100 · ${risk.horizon}`
+      )
+      .join("\n");
+    return {
+      intent: "predictive_maintenance",
+      answer:
+        `Predictive maintenance priority (${intel.model.version}, explainable baseline — not a trained ML model):\n\n` +
+        `1. ${top.unitId} (${top.model}) — ${top.band} ${top.score}/100 · ${top.horizon}.\n${driverLines}\n\n` +
+        `Action: ${top.recommendedAction}\n\n` +
+        (nextInQueue ? `Next in queue:\n${nextInQueue}\n\n` : "") +
+        "Scores are the capped sum of the listed drivers; human review is required before dispatch or service. Open Ops Intelligence for every unit, weights and the model card.",
+      scopeLabel: `Predictive baseline ${intel.model.version} · ${intel.maintenance.length} units · ${intel.shiftLabel}`,
+      actions: [
+        { label: "Open Ops Intelligence", href: "/intelligence" },
+        { label: "Open Equipment Maintenance", href: "/maintenance" },
+      ],
+    };
+  }
+
+  // 3b. Hauling efficiency & production recovery
+  if (
+    has(
+      "target gap",
+      "close the gap",
+      "close gap",
+      "close target",
+      "production optimization",
+      "production optimisation",
+      "production recovery",
+      "hauling efficiency",
+      "hauling bottleneck",
+      "recoverable",
+      "more trips",
+      "extra trips",
+      "increase production",
+      "hit target",
+      "reach target",
+      "optimize hauling",
+      "optimise hauling",
+      "optimization playbook",
+      "optimisation playbook",
+      "recovery plan",
+      "what-if simulator",
+      "what if we recover",
+      "what if idle"
+    )
+  ) {
+    const intel = intelligenceForSnapshot();
+    const prod = intel.production;
+    const flagged = prod.flaggedFuelUnits
+      .map(
+        (entry) =>
+          `${entry.unitId} +${entry.excessPct}% (${entry.excessLiters} L)`
+      )
+      .join(", ");
+    return {
+      intent: "hauling_optimization",
+      answer:
+        `Hauling efficiency & production recovery (${intel.model.version}):\n\n` +
+        `• Production: ${prod.actualMT.toLocaleString()} MT vs ${prod.targetMT.toLocaleString()} MT target (${prod.progressPct}%)${
+          prod.gapMT > 0
+            ? ` — ${prod.gapMT.toLocaleString()} MT gap ≈ ${prod.tripsToTarget} extra trips at ${prod.avgPayloadMT} MT average payload.`
+            : " — target met."
+        }\n` +
+        `• Idle recovery: ${prod.idleRecoveryMT.toLocaleString()} MT capacity equivalent from flagged idle time${
+          prod.bottleneckUnit
+            ? ` — ${prod.bottleneckUnit.unitId} has ${prod.bottleneckUnit.idleMinutes} min idle on ${prod.bottleneckUnit.route} (≈ ${prod.idleRecoveryTrips} trips equivalent).`
+            : "; no truck at ≥ 60 min idle."
+        }\n` +
+        `• Fuel excess: ${prod.fuelExcessLiters.toLocaleString()} L/shift above baseline${
+          flagged ? ` (${flagged})` : ""
+        } ≈ Rp ${prod.fuelExcessCostIDR.toLocaleString("en-US")}/shift.\n` +
+        `• After idle recovery: ${prod.remainingGapAfterIdleMT.toLocaleString()} MT gap remains ≈ ${prod.remainingTripsAfterIdle} extra trips at ${prod.avgPayloadMT} MT.\n\n` +
+        "No records are changed by this answer; open Ops Intelligence for the what-if simulator, route table and optimization playbook.",
+      scopeLabel: `Operations baseline ${intel.model.version} · ${prod.routes.length} routes · ${intel.shiftLabel}`,
+      actions: [
+        { label: "Open Ops Intelligence", href: "/intelligence" },
+        { label: "Open Hauling Trips", href: "/trips" },
+      ],
     };
   }
 
@@ -907,6 +1043,8 @@ export function answerOpsQuestion(input: AnswerInput): OpsAnswer {
 
 const INTENT_LABELS: Record<string, string> = {
   fuel_excess: "Fuel variance",
+  predictive_maintenance: "Predictive maintenance",
+  hauling_optimization: "Hauling optimization",
   maintenance_risk: "Maintenance risk",
   idle: "Idle & queues",
   route_flow: "Route flow",
