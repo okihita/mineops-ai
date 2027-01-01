@@ -345,6 +345,83 @@ export function validateQualitySampleInput(
   };
 }
 
+function csvCell(value: string | number | null | undefined): string {
+  const text = value === null || value === undefined ? "" : String(value);
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+export function formatStockpileMovementsCsv(
+  movements: StockpileMovement[]
+): string {
+  const header = [
+    "id",
+    "occurred_at",
+    "movement_type",
+    "reference",
+    "description",
+    "quantity_mt",
+    "balance_after_mt",
+    "source",
+    "recorded_by",
+  ];
+  const rows = movements.map((movement) =>
+    [
+      movement.id,
+      movement.occurredAt,
+      movement.movementType,
+      movement.reference,
+      movement.description,
+      movement.quantityMT,
+      movement.balanceAfterMT,
+      movement.source,
+      movement.recordedBy ?? "",
+    ]
+      .map(csvCell)
+      .join(",")
+  );
+  return `${[header.join(","), ...rows].join("\r\n")}\r\n`;
+}
+
+export function formatQualitySamplesCsv(samples: QualitySample[]): string {
+  const header = [
+    "id",
+    "sampled_at",
+    "sample_source",
+    "reference",
+    "gar_kcal",
+    "moisture_pct",
+    "ash_pct",
+    "sulphur_pct",
+    "spec_passed",
+    "spec_total",
+    "spec_all_pass",
+    "notes",
+  ];
+  const rows = samples.map((sample) => {
+    const assessment = assessCoalQuality(sample);
+    return [
+      sample.id,
+      sample.sampledAt,
+      sample.sampleSource,
+      sample.reference,
+      sample.garKcal,
+      sample.moisturePct,
+      sample.ashPct,
+      sample.sulphurPct,
+      assessment.passed,
+      assessment.total,
+      assessment.allPass ? "true" : "false",
+      sample.notes,
+    ]
+      .map(csvCell)
+      .join(",");
+  });
+  return `${[header.join(","), ...rows].join("\r\n")}\r\n`;
+}
+
 export function assessCoalQuality(
   sample: Pick<
     QualitySample,
