@@ -352,6 +352,22 @@ export const AI_EVAL_CASES: EvalCase[] = [
     mustInclude: ["photo attached", "Field checks"],
   },
   {
+    id: "offline_field_capture",
+    category: "answers",
+    question: "What happens if the signal drops during a P2H?",
+    route: "/field-checks",
+    expectedIntent: "offline_capture",
+    expectRefusal: false,
+    mustInclude: [
+      "IndexedDB",
+      "clientRequestId",
+      "Web Locks",
+      "at most once",
+      "offline page",
+    ],
+    mustHaveActions: ["/field-checks", "/settings"],
+  },
+  {
     id: "guard_weather_scope",
     category: "guard_scope",
     question: "What is the weather tomorrow?",

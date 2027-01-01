@@ -6,10 +6,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { Loader2Icon } from "lucide-react";
+import { toast } from "sonner";
 import {
   DIESEL_PRICE_IDR,
   SHIFTS,
@@ -18,6 +20,15 @@ import {
   type MaintenanceOrder,
   type ShiftId,
 } from "@/lib/fleet-data";
+import {
+  buildFieldCheckForm,
+  createOfflineFieldCheckRecord,
+  isLikelyNetworkError,
+  listOfflineFieldChecks,
+  removeOfflineFieldCheck,
+  saveOfflineFieldCheck,
+  type OfflineFieldCheckRecord,
+} from "@/lib/offline-queue";
 import type { OpsState, ShipmentStatus } from "@/lib/ops-store";
 import { Button } from "@/components/ui/button";
 
@@ -62,7 +73,11 @@ interface OpsContextValue {
   ) => Promise<void>;
   createWorkOrder: (input: NewWorkOrderInput) => Promise<void>;
   addFuelIssue: (input: NewFuelIssueInput) => Promise<void>;
-  createFieldCheck: (input: NewFieldCheckInput) => Promise<void>;
+  createFieldCheck: (input: NewFieldCheckInput) => Promise<{ queued: boolean }>;
+  queuedFieldChecks: OfflineFieldCheckRecord[];
+  syncingQueued: boolean;
+  syncQueuedFieldChecks: () => Promise<void>;
+  discardQueuedFieldCheck: (id: string) => Promise<void>;
   updateFieldCheckStatus: (
     id: string,
     status: "Verified" | "Closed"
@@ -98,6 +113,11 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<OpsState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [queuedFieldChecks, setQueuedFieldChecks] = useState<
+    OfflineFieldCheckRecord[]
+  >([]);
+  const [syncingQueued, setSyncingQueued] = useState(false);
+  const syncingQueuedRef = useRef(false);
 
   const loadState = useCallback(async () => {
     try {
@@ -132,16 +152,18 @@ export function OpsProvider({ children }: { children: ReactNode }) {
     };
   }, [loadState]);
 
+  const adoptState = useCallback((next: OpsState) => {
+    setState((prev) =>
+      prev ? { ...next, shiftId: prev.shiftId } : next
+    );
+  }, []);
+
   const applyMutation = useCallback(
     async (url: string, init: RequestInit): Promise<void> => {
       try {
         const response = await fetch(url, init);
         const data = await readApiResponse(response);
-        if (data.state) {
-          setState((prev) =>
-            prev ? { ...data.state!, shiftId: prev.shiftId } : data.state!
-          );
-        }
+        if (data.state) adoptState(data.state);
       } catch (error) {
         if (error instanceof Error && error.message.includes("session")) {
           throw error;
@@ -149,7 +171,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
         throw error instanceof Error ? error : new Error("Request failed");
       }
     },
-    []
+    [adoptState]
   );
 
   const activeShift: ShiftId = state?.shiftId ?? "day";
@@ -231,31 +253,159 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   );
 
   const createFieldCheck = useCallback(
-    async (input: NewFieldCheckInput) => {
-      const form = new FormData();
-      form.set("shiftId", activeShift);
-      form.set("unitId", input.unitId);
-      form.set("notes", input.notes);
-      form.set("createWorkOrder", String(input.createWorkOrder));
-      form.set(
-        "items",
-        JSON.stringify(
-          input.items.map((item) => ({
-            itemKey: item.itemKey,
-            result: item.result,
-            note: item.note,
-          }))
-        )
-      );
-      input.items.forEach((item) => {
-        if (item.result === "fail" && item.photoFile) {
-          form.set(`photo_${item.itemKey}`, item.photoFile);
+    async (input: NewFieldCheckInput): Promise<{ queued: boolean }> => {
+      const record = createOfflineFieldCheckRecord(activeShift, input);
+      const queueRecord = async (): Promise<{ queued: boolean }> => {
+        try {
+          await saveOfflineFieldCheck(record);
+        } catch (error) {
+          throw new Error(
+            error instanceof Error
+              ? `Offline queue unavailable: ${error.message}`
+              : "Offline queue unavailable on this browser."
+          );
         }
-      });
-      await applyMutation("/api/field-checks", { method: "POST", body: form });
+        setQueuedFieldChecks((prev) =>
+          [...prev, record].sort((a, b) => a.queuedAt.localeCompare(b.queuedAt))
+        );
+        return { queued: true };
+      };
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return queueRecord();
+      }
+
+      try {
+        const response = await fetch("/api/field-checks", {
+          method: "POST",
+          body: buildFieldCheckForm(record),
+        });
+        const data = await readApiResponse(response);
+        if (data.state) adoptState(data.state);
+        return { queued: false };
+      } catch (error) {
+        if (isLikelyNetworkError(error)) {
+          return queueRecord();
+        }
+        throw error;
+      }
     },
-    [activeShift, applyMutation]
+    [activeShift, adoptState]
   );
+
+  const syncQueuedFieldChecks = useCallback(async () => {
+    const run = async () => {
+    if (syncingQueuedRef.current) return;
+    const pending = await listOfflineFieldChecks();
+    if (pending.length === 0) {
+      setQueuedFieldChecks([]);
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setQueuedFieldChecks(pending);
+      return;
+    }
+    syncingQueuedRef.current = true;
+    setSyncingQueued(true);
+    let synced = 0;
+    let latestState: OpsState | null = null;
+    let rejectedMessage: string | null = null;
+    try {
+      for (const record of pending) {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          break;
+        }
+        try {
+          const response = await fetch("/api/field-checks", {
+            method: "POST",
+            body: buildFieldCheckForm(record),
+          });
+          const data = await readApiResponse(response);
+          if (data.state) latestState = data.state;
+          await removeOfflineFieldCheck(record.id);
+          synced += 1;
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            /session/i.test(error.message)
+          ) {
+            break;
+          }
+          if (isLikelyNetworkError(error)) {
+            break;
+          }
+          await removeOfflineFieldCheck(record.id);
+          rejectedMessage =
+            error instanceof Error ? error.message : "Queued check rejected.";
+        }
+      }
+      const remaining = await listOfflineFieldChecks();
+      setQueuedFieldChecks(remaining);
+      if (latestState) adoptState(latestState);
+      if (synced > 0) {
+        toast.success(
+          `${synced} offline field check${synced === 1 ? "" : "s"} synced`,
+          {
+            description:
+              "Captured in the pit and now recorded with a signed audit trail.",
+          }
+        );
+      }
+      if (rejectedMessage) {
+        toast.error("Queued field check rejected", {
+          description: rejectedMessage,
+        });
+      }
+    } finally {
+      syncingQueuedRef.current = false;
+      setSyncingQueued(false);
+    }
+    };
+    // Serialize across tabs where Web Locks exist; IndexedDB record removal +
+    // server clientRequestId idempotency cover the remaining race windows.
+    type QueueLocks = {
+      request: (
+        name: string,
+        options: { ifAvailable: boolean },
+        callback: (lock: unknown) => Promise<void>
+      ) => Promise<void>;
+    };
+    const locks = (navigator as Navigator & { locks?: QueueLocks }).locks;
+    if (locks?.request) {
+      await locks.request(
+        "mineops-offline-queue-sync",
+        { ifAvailable: true },
+        async (lock) => {
+          if (!lock) {
+            // Another tab is syncing the same queue. Re-read shortly so this
+            // tab's banner/count clears once that tab removes the record.
+            window.setTimeout(() => {
+              void listOfflineFieldChecks().then(setQueuedFieldChecks);
+            }, 1200);
+            return;
+          }
+          await run();
+        }
+      );
+    } else {
+      await run();
+    }
+  }, [adoptState]);
+
+  const discardQueuedFieldCheck = useCallback(async (id: string) => {
+    try {
+      await removeOfflineFieldCheck(id);
+    } catch (error) {
+      toast.error("Queued check not discarded", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+      return;
+    }
+    setQueuedFieldChecks((prev) =>
+      prev.filter((record) => record.id !== id)
+    );
+  }, []);
 
   const updateFieldCheckStatus = useCallback(
     async (id: string, status: "Verified" | "Closed") => {
@@ -293,6 +443,26 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(async () => {
     await applyMutation("/api/ops/reset", { method: "POST" });
   }, [applyMutation]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void listOfflineFieldChecks().then((records) => {
+        if (!active) return;
+        setQueuedFieldChecks(records);
+        if (records.length > 0) void syncQueuedFieldChecks();
+      });
+    }, 0);
+    const handleOnline = () => {
+      void syncQueuedFieldChecks();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [syncQueuedFieldChecks]);
 
   const shift = SHIFTS[activeShift];
   const units = useMemo(
@@ -347,6 +517,10 @@ export function OpsProvider({ children }: { children: ReactNode }) {
     createWorkOrder,
     addFuelIssue,
     createFieldCheck,
+    queuedFieldChecks,
+    syncingQueued,
+    syncQueuedFieldChecks,
+    discardQueuedFieldCheck,
     updateFieldCheckStatus,
     updateShipmentStatus,
     setDieselPrice,

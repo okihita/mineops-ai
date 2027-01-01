@@ -21,6 +21,13 @@ const itemSchema = z.object({
 
 const payloadSchema = z.object({
   shiftId: z.enum(["day", "night"]),
+  clientRequestId: z
+    .string()
+    .trim()
+    .min(8)
+    .max(64)
+    .regex(/^[A-Za-z0-9-]+$/)
+    .optional(),
   unitId: z.string().min(2).max(24),
   notes: z.string().trim().max(500).optional().default(""),
   createWorkOrder: z.boolean(),
@@ -42,8 +49,13 @@ export async function POST(request: NextRequest) {
     } catch {
       throw new ApiError(400, "Checklist payload is invalid.");
     }
+    const rawClientRequestId = form.get("clientRequestId");
     const parsed = payloadSchema.safeParse({
       shiftId: form.get("shiftId"),
+      clientRequestId:
+        typeof rawClientRequestId === "string" && rawClientRequestId.trim()
+          ? rawClientRequestId.trim()
+          : undefined,
       unitId: form.get("unitId"),
       notes: form.get("notes") ?? "",
       createWorkOrder: String(form.get("createWorkOrder")) === "true",
@@ -52,7 +64,8 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       throw new ApiError(400, "Select a unit and complete the checklist.");
     }
-    const { shiftId, unitId, notes, createWorkOrder, items } = parsed.data;
+    const { shiftId, clientRequestId, unitId, notes, createWorkOrder, items } =
+      parsed.data;
 
     const filesByKey = new Map<string, File>();
     for (const item of items) {
@@ -101,6 +114,24 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      if (clientRequestId) {
+        const existing = await client.query<{
+          check_code: string;
+          work_order_id: string | null;
+        }>(
+          `SELECT check_code, work_order_id FROM field_checks
+           WHERE client_request_id = $1`,
+          [clientRequestId]
+        );
+        if (existing.rows[0]) {
+          return {
+            code: existing.rows[0].check_code,
+            workOrderId: existing.rows[0].work_order_id,
+            duplicate: true,
+          };
+        }
+      }
+
       const codeResult = await client.query<{ code: string }>(
         `SELECT 'FC-' || nextval('field_check_seq')::text AS code`
       );
@@ -109,8 +140,8 @@ export async function POST(request: NextRequest) {
 
       const checkResult = await client.query<{ id: string }>(
         `INSERT INTO field_checks
-          (check_code, shift_id, unit_id, check_type, inspector_id, inspector_name, status, notes, failed_count)
-         VALUES ($1,$2,$3,$4,$5,$6,'Open',$7,$8)
+          (check_code, shift_id, unit_id, check_type, inspector_id, inspector_name, status, notes, failed_count, client_request_id)
+         VALUES ($1,$2,$3,$4,$5,$6,'Open',$7,$8,$9)
          RETURNING id`,
         [
           code,
@@ -121,6 +152,7 @@ export async function POST(request: NextRequest) {
           auth.user.name,
           notes,
           failedItems.length,
+          clientRequestId ?? null,
         ]
       );
       const checkId = checkResult.rows[0].id;
@@ -192,14 +224,16 @@ export async function POST(request: NextRequest) {
         failedCount: failedItems.length,
         workOrderId,
         photoCount: failedItems.length,
+        clientRequestId: clientRequestId ?? null,
       });
-      return { code, workOrderId };
+      return { code, workOrderId, duplicate: false };
     });
 
     return NextResponse.json({
       state: await buildOpsState(),
       fieldCheckCode: result.code,
       workOrderId: result.workOrderId,
+      deduplicated: result.duplicate,
     });
   } catch (error) {
     return apiErrorResponse(error);
