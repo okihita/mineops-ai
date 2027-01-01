@@ -356,6 +356,35 @@ const GUIDES: Record<string, GuidePlan> = {
       },
     ],
   },
+  "/dispatch": {
+    title: "Dispatch Board tour",
+    steps: [
+      {
+        id: "summary",
+        label: "Read shift coverage and the gap",
+        detail:
+          "Summary cards show assigned trucks against available roster trucks (with maintenance holds separated), shift production vs target (3,840 MT vs 4,200 MT, 360 MT gap ≈ 7 trips at 53.3 MT), cycle progress (34/64 cycles seeded day shift) and lane recommendations. No live GPS or telematics feed is connected.",
+      },
+      {
+        id: "lanes",
+        label: "Work the active lanes",
+        detail:
+          "Each lane derives route, loading bay and loader equipment from the active shift roster. Truck cards show queue position, status (Queued, Loading, Hauling, Dumping, Returning, Idle), completed/target cycles and idle minutes. Advance moves a truck one step through the cycle; Returning → Queued increments completed cycles. Field Supervisor can advance cycles (trip:create).",
+      },
+      {
+        id: "pool",
+        label: "Assign, reassign or unassign trucks",
+        detail:
+          "Available pool lists unassigned trucks that are not Maintenance Due; Maintenance hold lists trucks held for service with a workshop link. Manage opens the assignment dialog: choosing another lane reassigns the truck to the end of that queue and resets completed cycles; unassign returns it to the available pool. These planning changes require Ops Planner or Manager (port:update) and write dispatch_assignments + audit_log in one transaction.",
+      },
+      {
+        id: "recommendation",
+        label: "Use the explainable recommendation",
+        detail:
+          "The recommendation scores each eligible lane out of 100 from a deterministic baseline: base 55, lane balance up to 30, loader health +10 / −25, unmapped loader −10 and −4 per waiting truck. Reasons show lane counts, loader status, target gap and lane scores; warnings flag unmapped or Maintenance Due loaders and high-idle trucks. Apply assignment as Planner/Manager posts the chosen lane with Queued status, a derived target cycle count and an audit row — not a trained ML model.",
+      },
+    ],
+  },
   "/weighbridge": {
     title: "Weighbridge Tickets tour",
     steps: [
