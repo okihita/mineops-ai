@@ -19,6 +19,7 @@ import {
 } from "@/lib/field-check-templates";
 import type { UserRole } from "@/lib/rbac";
 import { deriveTargetCycles } from "@/lib/dispatch";
+import { seedInitialHandover } from "./handover";
 
 export interface DemoUser {
   id: string;
@@ -653,6 +654,7 @@ async function insertFieldCheck(
 
 export async function seedDatabase(pool: Pool): Promise<void> {
   const client = await pool.connect();
+  let committed = false;
   try {
     await client.query("BEGIN");
     await client.query(
@@ -662,6 +664,7 @@ export async function seedDatabase(pool: Pool): Promise<void> {
         stockpile_movements, coal_quality_samples,
         weighbridge_tickets, weighbridge_import_batches,
         dispatch_assignments,
+        shift_handovers,
         ai_events, ai_eval_runs, audit_log, ops_actions, fuel_prices, shifts, users
        RESTART IDENTITY CASCADE`
     );
@@ -1378,11 +1381,15 @@ export async function seedDatabase(pool: Pool): Promise<void> {
     });
 
     await client.query("COMMIT");
+    committed = true;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw error;
   } finally {
     client.release();
+  }
+  if (committed) {
+    await seedInitialHandover();
   }
 }
 

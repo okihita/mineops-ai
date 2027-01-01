@@ -16,6 +16,7 @@ import PageHeader from "@/components/page-header";
 import ShiftSelect from "@/components/shift-select";
 import { useOps } from "@/components/ops-provider";
 import HandoverSheet from "@/components/reports/handover-sheet";
+import { HandoverSignoff } from "@/components/reports/handover-signoff";
 import {
   FuelTrendChart,
   ProductionTrendChart,
@@ -262,7 +263,9 @@ export default function ReportsPage() {
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Read 7 or 30 days of shift KPIs against plan, then hand over the
                 active shift with a print-ready, deterministic report. No
-                numbers are invented and no records are written from this page.
+                numbers are invented; the workspace is read-only except the
+                handover sign-off section, which writes an immutable snapshot
+                and audit_log entry.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -811,6 +814,12 @@ export default function ReportsPage() {
                 </section>
               </div>
 
+              <HandoverSignoff
+                key={shift.id}
+                shiftId={shift.id}
+                shiftLabel={shift.label}
+              />
+
               <div
                 data-report-screen
                 className="flex flex-wrap items-end justify-between gap-3 pt-2"
@@ -828,8 +837,9 @@ export default function ReportsPage() {
                     <span className="font-medium text-foreground">
                       {handover.preparedBy.name}
                     </span>
-                    . Print / Save PDF outputs an A4 handover; signatures stay
-                    human.
+                    . Print / Save PDF outputs an A4 handover; the digital
+                    sign-off above stores the locked snapshot in Postgres and
+                    audit_log.
                   </p>
                 </div>
                 <Badge variant="outline" className="gap-1.5 text-[10px]">
