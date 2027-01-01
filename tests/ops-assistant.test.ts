@@ -305,6 +305,7 @@ describe("route metadata", () => {
     expect(routeLabelForPath("/stockpile")).toBe("Stockpile & Quality");
     expect(routeLabelForPath("/weighbridge")).toBe("Weighbridge Tickets");
     expect(routeLabelForPath("/dispatch")).toBe("Dispatch Board");
+    expect(routeLabelForPath("/audit")).toBe("Audit Trail");
     expect(routeLabelForPath(undefined)).toBe("Shift Dashboard");
   });
 
@@ -333,6 +334,9 @@ describe("route metadata", () => {
     );
     expect(suggestionsForRoute("/dispatch")).toContain(
       "Which unit should I service first?"
+    );
+    expect(suggestionsForRoute("/audit")).toContain(
+      "Summarize this shift"
     );
     expect(suggestionsForRoute("/unknown")).toContain("Summarize this shift");
   });
